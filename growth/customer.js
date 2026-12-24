@@ -47,17 +47,17 @@ action(el("selectOffer"), () => {
   const key = el("offer").value;
   const item = offers[key];
   const [label, fields] = item.options[el("option").value] || ["", null];
-  selection = {key, fields};
+  selection = {key, fields, requestKey: crypto.randomUUID().replaceAll('-', '')};
   el("summary").textContent = [item.title, label, "." + item.ext, money(item)].filter(Boolean).join(" · ");
   el("review").hidden = false;
   el("confirm").focus();
   say("Check the sample and price. No charge.");
 });
 action(el("confirm"), async () => {
-  const {key, fields} = selection;
-  choose();
+  const {key, fields, requestKey} = selection;
   const item = offers[key];
-  const row = await api("/orders", fields, {"X-Kind": item.kind, "X-Offer": key});
+  const row = await api("/orders", fields, {"X-Kind": item.kind, "X-Offer": key, "Idempotency-Key": requestKey});
+  choose();
   if (row.amount !== item.amount || row.currency !== item.currency || row.offer_id !== key) throw Error();
   await refresh();
 });

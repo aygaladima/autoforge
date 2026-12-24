@@ -145,6 +145,20 @@ class Release(unittest.TestCase):
             self.store.download(oid,grant,self.customer)
         self.assertTrue(self.store.download(oid,self.store.approve(oid),self.customer))
 
+    def test_order_retry_and_key_scope(self):
+        fields = EXAMPLES["brief-v1"]
+        key = "a"*32
+        def order(store, customer, data):
+            return store.create({"id":customer},"service","brief-v1",data,request_key=key)
+        original = order(self.store,self.customer,fields)
+        other = application(self.path)
+        self.addCleanup(other.db.close)
+        self.assertEqual(order(other,self.customer,fields),original)
+        with self.assertRaises(ValueError):
+            order(other,self.customer,dict(fields,title="Different project"))
+        self.assertNotEqual(order(other,"bob",fields)["id"],original["id"])
+        self.assertEqual(self.db.execute("SELECT count(*) FROM snapshots").fetchone()[0],2)
+
     def test_restore_disables_auto(self):
         self.allow()
         archive = self.path.with_suffix(".afb")

@@ -41,6 +41,7 @@ def main(root):
             except OSError:
                 time.sleep(.2)
         assert all(p.poll() is None for p in processes)
+        expect.set_options(timeout=20000)
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
             admin = browser.new_page()

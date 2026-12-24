@@ -4,6 +4,7 @@ import artifacts
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import sqlite3
 import time
@@ -95,7 +96,7 @@ class Store:
         self.db.execute("INSERT INTO audit(id,order_id,action) VALUES(?,?,?)",
                         (uid(), oid, action))
 
-    def create(self, customer, kind="product", offer_id="p1", fields=None, *, output=None, currency='USD', expected=None):
+    def create(self, customer, kind="product", offer_id="p1", fields=None, *, output=None, currency='USD', expected=None, request_key=None):
         SCHEMAS["customer"].validate(customer)
         offer = self.offers[kind, offer_id]
         order = dict(id=uid(), customer_id=customer["id"], kind=kind,
@@ -112,6 +113,18 @@ class Store:
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             self.active()
+            if request_key is not None:
+                if not re.fullmatch(r"[a-f0-9]{32}", request_key):
+                    raise ValueError("Invalid request key")
+                fingerprint = digest(json.dumps([kind,offer_id,fields,output,currency,order["amount"]],
+                                                sort_keys=True, separators=(",",":")))
+                previous = self.db.execute("""SELECT * FROM order_requests
+                    WHERE customer=? AND request_key=?""", (customer["id"], request_key)).fetchone()
+                if previous:
+                    if previous["fingerprint"] != fingerprint:
+                        raise ValueError("Request key already used")
+                    return dict(self.db.execute("SELECT * FROM orders WHERE id=? AND customer_id=?",
+                                                (previous["oid"], customer["id"])).fetchone())
             cap = self.db.execute("SELECT value FROM controls WHERE name='daily_limit'").fetchone()
             if cap and self.db.execute("""SELECT count(*) FROM audit WHERE action='created'
                     AND created>=date('now')""").fetchone()[0] >= int(cap[0]):
@@ -131,6 +144,9 @@ class Store:
                 if not self.integrated or (kind, offer_id) not in INDEX or output not in ("zip", "pdf", office):
                     raise ValueError("Unsupported format")
                 self.db.execute("INSERT INTO output_format VALUES(?,?)", (order["id"], output))
+            if request_key is not None:
+                self.db.execute("INSERT INTO order_requests VALUES(?,?,?,?)",
+                                (customer["id"],request_key,fingerprint,order["id"]))
             self.log(order["id"], "created")
         return order
 
@@ -347,6 +363,7 @@ class Store:
                 self.db.execute("DELETE FROM snapshots WHERE oid=?", (row["oid"],))
                 self.db.execute("DELETE FROM files WHERE production_job_id=?", (row["job"],))
                 self.db.execute("DELETE FROM artifacts WHERE job=?", (row["job"],))
+                self.db.execute("UPDATE order_requests SET fingerprint='' WHERE oid=?", (row["oid"],))
                 self.log(row["oid"], "purged")
 
     def download(self, oid, token, customer=None, *, automatic=False):

@@ -58,6 +58,7 @@ function configure(o){
     else field(form,key,({unit_minor:'Unit price in minor units',currency:'Document currency',note:'Note (optional)'})[key]||key[0].toUpperCase()+key.slice(1),s)
   }
   form.append(tag('button','Review order'))
+  const requestKey=crypto.randomUUID().replaceAll('-','')
   form.onsubmit=e=>{
     e.preventDefault()
     const data=new FormData(form), values={}
@@ -68,7 +69,7 @@ function configure(o){
     const currency=price.value, amount=o.prices[currency], fmt=format.value
     if(!confirm(o.title+' · '+fmt.toUpperCase()+' · '+money(amount,currency)+'\nCreate this pending test order?'))return
     run(async()=>{
-      const headers={'X-Kind':o.kind,'X-Offer':o.id,'X-Currency':currency,'X-Expected-Amount':String(amount)}
+      const headers={'Idempotency-Key':requestKey,'X-Kind':o.kind,'X-Offer':o.id,'X-Currency':currency,'X-Expected-Amount':String(amount)}
       if(fmt!==o.formats[0])headers['X-Format']=fmt
       await api('/orders',o.schema?values:null,headers)
       form.hidden=true
@@ -154,3 +155,11 @@ by('login').onsubmit=e=>{
 }
 by('refresh').onclick=()=>run(refresh)
 by('exit').onclick=async()=>{try{await api('/logout',{})}finally{location.reload()}}
+
+window.addEventListener('pagehide',()=>{
+  token=''
+  by('orders').replaceChildren()
+  by('details').replaceChildren()
+  by('studio').hidden=true
+})
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})

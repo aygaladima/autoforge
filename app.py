@@ -231,12 +231,16 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                     who = actor["id"] if customer else uid()
                     if restricted and not customer:
                         raise PermissionError()
+                    for header in ("X-Currency","X-Expected-Amount","X-Format","X-Offer","X-Kind","Idempotency-Key"):
+                        if len(self.headers.get_all(header, [])) > 1:
+                            raise ValueError("Ambiguous order headers")
                     currency = self.headers.get("X-Currency","USD") if restricted else "USD"
                     expected = self.headers.get("X-Expected-Amount")
                     if currency == "NGN" and not expected:
                         raise ValueError("Confirm the quoted amount")
                     return self.reply(201, store.create({"id": who}, kind, offer, fields,
-                                                        output=self.headers.get("X-Format"), currency=currency, expected=expected))
+                                                        output=self.headers.get("X-Format"), currency=currency, expected=expected,
+                                                        request_key=self.headers.get("Idempotency-Key")))
                 if self.command == "POST" and self.path.startswith("/recover/"):
                     store.recover(self.path[9:])
                     return self.reply(200, {})

@@ -94,3 +94,25 @@ class Web(unittest.TestCase):
         self.assertEqual(self.shop.queue[0]["order_id"], self.shop.store.dashboard()[0]["id"])
         data = self.request("/download", 200, dict(token=self.token("/order")))
         self.assertIn(b"sample review", data)
+
+    def test_retry_uses_core_clock(self):
+        from unittest.mock import patch
+        store = self.shop.store
+        with patch.object(store, "production", side_effect=ValueError("private failure")) as produce:
+            token = self.token("/checkout")
+            with patch("core.time.time", return_value=100):
+                self.request("/checkout", 303, dict(token=token, offer="p1"))
+                self.assertIn(b"Preparing", self.request("/order"))
+                self.assertTrue(store.health()["worker"])
+            for instant, attempts in [(104, 1), (105, 2), (114, 2), (115, 3), (125, 3)]:
+                with patch("core.time.time", return_value=instant):
+                    self.shop.service_actions()
+                    self.assertEqual(produce.call_count, attempts)
+            result = self.request("/order")
+            self.assertIn(b"Contact the local operator", result)
+            self.assertNotIn(b"private failure", result)
+            self.assertNotIn(b"Download file", result)
+        store.requeue(store.dashboard()[0]["id"])
+        self.shop.service_actions()
+        self.assertIn(b"Download file", self.request("/order"))
+        self.assertEqual(self.shop.growth.report(store)["paid"], 1)

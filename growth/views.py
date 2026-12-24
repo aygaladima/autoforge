@@ -77,6 +77,10 @@ def render(path, token, order):
         if status == "ready":
             content += "<p>Simulated payment verified. Your file is ready for one download.</p>"
             content += form("/download", token, "", "Download file")
+        elif status == "paid":
+            content += '<p>Preparing your file. <a href="/order">Refresh status →</a></p>'
+        elif status == "exception":
+            content += "<p>File preparation failed. Contact the local operator with your reference.</p>"
         elif status == "delivered":
             content += "<p>Your one-time download has been used.</p>"
         return page("My order", content + '<p><a href="/support">Get support →</a></p>')

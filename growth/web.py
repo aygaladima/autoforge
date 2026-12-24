@@ -21,6 +21,12 @@ class Shop(HTTPServer):
         self.sessions = {}
         self.queue = []
 
+    def service_actions(self):
+        # HTTPServer invokes this on the SQLite owner's thread while serving.
+        # Core owns job eligibility, backoff and the retry limit.
+        if self.store.health()["queue"]:
+            self.store.tick()
+
     def server_close(self):
         super().server_close()
         if hasattr(self, "store"):
@@ -88,6 +94,10 @@ class Handler(BaseHTTPRequestHandler):
                 shop.growth.record(uid(), "visit" if self.path == "/" else "view",
                                    "service" if service else "product", "s1" if service else "p1",
                                    "direct" if service else session["source"])
+            if shop.listings and self.path == "/guide":
+                import production
+                guide = Path(production.__file__).with_name("GUIDE.md")
+                return self.reply(200, guide.read_text(encoding="utf-8"), "text/plain; charset=utf-8")
             if shop.listings and self.path.startswith("/offers/"):
                 key = self.path.removeprefix("/offers/")
                 kind, _ = shop.listings.rows[key]
@@ -101,6 +111,8 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path in ("/", "/products", "/services"):
                     cards = shop.listings.cards(self.path[1:-1])
                     body = body.replace("</main>", cards + "</main>")
+                elif self.path == "/order" and order and order["offer_id"] in COPY:
+                    body = body.replace("</main>", '<p><a href="/guide">Open the customer guide →</a></p></main>')
                 elif self.path == "/tools":
                     body = body.replace("</main>", '<a href="/offers/pricing-v1?from=calculator">Compare item margins →</a></main>')
             return self.reply(200, body)
@@ -171,9 +183,7 @@ class Handler(BaseHTTPRequestHandler):
         raise ValueError
 
     def fulfil(self):
-        for _ in range(3):
-            if not self.server.store.work():
-                break
+        self.server.store.tick()
         return self.reply(303, location="/order")
 
     do_GET = do_POST = dispatch

@@ -30,7 +30,7 @@ To verify the additional listings without changing either branch, fetch the revi
 
 ```sh
 modules=$(mktemp -d)
-git archive e7bfe0a4d53ccc6f856c9aa6f00d075f2af71145 production test_production.py | tar -x -C "$modules"
+git archive 00ea806b73da9679556b819ab96c637b719a7b56 production test_production.py | tar -x -C "$modules"
 PYTHONPATH="$modules" python -m unittest test_production growth.check_listings -v
 PYTHONPATH="$modules" python -m growth.browser --production-demo
 PYTHONPATH="$modules" python -m growth.web --production-demo
@@ -44,3 +44,19 @@ Once production is present locally use the same commands without PYTHONPATH. The
 * The manual research command validates one local JSON batch up to 65,536 characters, rejects duplicate IDs, separates observations from estimates and returns an owner review queue. Use synthetic sources only. No harvesting, communications or external lookups. The sitemap command emits loopback XML for review only. Pages stay noindex. The calculator rounds fixed costs divided by positive unit contribution up to a whole sale. The calculator link supplies session attribution. Estimates never enter receipts.
 * Form actions require a rotating session token, bounded fields and allowed choices. Caps are 100 sessions per run and 200 requests per session. Reload forms after a stale token. For checkout errors inspect My order before retrying. Core attempts production at most three times in this demo. Escalate failed jobs and interrupted downloads to the operator. Restart for a new synthetic run. Download grants are consumed even if a transfer disconnects. Use a private machine with no unrelated local apps sharing cookies.
 * Support answers are limited to fixture facts in support.py. Fixed escalation choices enter the local operator queue. Review that queue at shutdown. There is no persistent ticket delivery or automatic financial or legal response. Agent 1 and the owner must approve customer-facing copy and privacy, retention and refund policies before any launch.
+
+## PR #2 integration and worker recovery
+
+Agent 1 can use this single callback in the API and worker when both reviewed packages are installed. It preserves the two legacy fixtures and draft campaign and adds the four reviewed offers once. Avoid combining it with another catalogue. The example below is suitable for product jobs. Do not enable unbound custom service checkout on this pair.
+
+```python
+from core import Store
+from growth.listings import combined_growth
+from production import production
+
+store = Store(":memory:", growth=combined_growth, production=production)
+```
+
+For service orders in the isolated storefront, Agent 2's validate checks synthetic choices. Its make_production binds the fields before the single-threaded server calls Store.tick(). The server polls queued work in service_actions while running. Only Core decides retry eligibility after 5 and 10 seconds. Refresh My order to see progress. After three failures, inspect the private operator state and correct the cause before Store.requeue. The integrated tests verify the retry deadline across database reopening for pricing-v1 and the exception and operator recovery path for a fixture. This does not persist the in-memory server.
+
+For separate processes, Agent 1 should commit the immutable validated requirements and template revision with the order before any job can run. Load by trusted order ID, customer ID and offer ID on each attempt. Fail closed if absent. Keep this in Core. The current simulation creates the queued job before the local mapping is attached, which is only safe because the private process serializes both steps. The joint tests in growth/check_listings.py use the exported production package, including GUIDE.md served as plain text beside template downloads. Include both packages and the guide in a reviewed image.

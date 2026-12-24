@@ -2,7 +2,7 @@
 from html import escape
 
 from core import SAMPLES, Store
-from growth.adapter import sample
+from growth.adapter import check, growth, sample
 from growth.views import form, options, page, price
 
 # ID, format, short copy and precise scope verified against the production templates.
@@ -22,9 +22,29 @@ COPY = {
 }
 
 
+def combined_growth(samples):
+    """Single Store callback for the legacy fixtures and Agent 2 templates."""
+    from production import OFFERS
+
+    records = growth(samples)
+    seen = set()
+    for kind in ("product", "service"):
+        for row in OFFERS[kind]:
+            check(kind, row)
+            key = row["id"]
+            expected = "product" if key == "pricing-v1" else "service"
+            if key not in COPY or key in seen or kind != expected or row["currency"] != "USD":
+                raise ValueError("Review new production metadata first")
+            seen.add(key)
+            records[kind].append(row.copy())
+    if seen != set(COPY):
+        raise ValueError("Incomplete production catalogue")
+    return records
+
+
 class Listings:
     def __init__(self):
-        from production import catalog, make_production
+        from production import make_production
         from production.demo import EXAMPLES
         from production.requirements import validate
 
@@ -34,19 +54,11 @@ class Listings:
         self.rows = {}
         self.bindings = {}
         self.tracker = sample()
-        records = catalog(SAMPLES)
-        for kind in ("product", "service"):
-            for row in records[kind]:
-                if row == SAMPLES[kind]:
-                    continue
-                key = row["id"]
-                if key not in COPY or key in self.rows or row["currency"] != "USD":
-                    raise ValueError("Review new production metadata first")
+        self.store = Store(":memory:", growth=combined_growth, production=self.make({}))
+        for (kind, key), row in self.store.offers.items():
+            if key in COPY:
                 self.tracker.add(kind, row)
-                self.rows[key] = kind, row
-        if set(self.rows) != set(COPY):
-            raise ValueError("Incomplete production catalogue")
-        self.store = Store(":memory:", growth=lambda _: records, production=self.make({}))
+                self.rows[key] = kind, row.copy()
 
     def cards(self, category):
         cards = []

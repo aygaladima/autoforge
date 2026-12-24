@@ -1,0 +1,81 @@
+const el = id => document.getElementById(id)
+let token = '', epoch = 0, timer
+async function api(url, method='GET', headers={}) {
+  const res = await fetch(url,{method,headers:{...headers,Authorization:'Bearer '+token}})
+  if (!res.ok) throw Error(res.status===403?'Access denied. Check your token.':'Request failed. Refresh and check the order.')
+  return res.json()
+}
+function node(tag, text) {
+  const n = document.createElement(tag)
+  n.textContent = text
+  return n
+}
+function render({orders,offers,operator,health}) {
+  el('login').hidden = true
+  el('panel').hidden = el('exit').hidden = false
+  el('role').textContent = operator ? 'OPERATOR' : 'READ ONLY'
+  el('controls').hidden = !operator
+  el('stats').replaceChildren()
+  for(const [name,value] of Object.entries({Orders:orders.length,Queued:health.queue,'Needs review':health.failed,Worker:health.worker?'Online':'Offline'})){
+    const card = document.createElement('article')
+    card.append(node('small',name),node('strong',value))
+    el('stats').append(card)
+  }
+  const choice = el('offers').value
+  el('offers').replaceChildren(...offers.map(o=>new Option(o.title+' · '+o.kind,JSON.stringify([o.kind,o.id]))))
+  if(choice) el('offers').value=choice
+  el('empty').hidden=orders.length>0
+  el('orders').replaceChildren()
+  for(const o of orders){
+    const tr=node('tr',''), status=node('span',o.status), cell=node('td',''), action=node('td','')
+    status.className=o.status
+    cell.append(status)
+    const id=node('td',o.id.slice(0,10))
+    id.title=o.id
+    tr.append(id,node('td',o.kind+' / '+o.offer_id),cell,node('td',o.currency?o.verified_minor_units+' '+o.currency+' minor units':'—'),node('td',o.attempts??'—'),action)
+    if(operator && ['ready','exception'].includes(o.status)){
+      const ready=o.status==='ready'
+      const btn=node('button',ready?'Approve':'Retry')
+      btn.onclick=()=>act(btn,(ready?'/approve/':'/retry/')+o.id)
+      action.append(btn)
+    }
+    el('orders').append(tr)
+  }
+}
+async function refresh(){
+  const current=++epoch
+  clearTimeout(timer)
+  try {
+    const data=await api('/overview')
+    if(current!==epoch)return
+    render(data)
+    el('message').textContent=''
+    timer=setTimeout(refresh,10000)
+  } catch(err){if(current===epoch)el('message').textContent=err.message}
+}
+async function act(btn,url,headers){
+  btn.disabled=true
+  const session=token
+  try{
+    const data=await api(url,'POST',headers)
+    if(session!==token)return
+    if(data.token){
+      el('result').value=data.token
+      el('grant').hidden=false
+    }
+    await refresh()
+  }catch(err){el('message').textContent=err.message}
+  finally{btn.disabled=false}
+}
+el('login').onsubmit=e=>{
+  e.preventDefault()
+  token=el('token').value
+  el('token').value=''
+  refresh()
+}
+el('exit').onclick=()=>{token='';epoch++;clearTimeout(timer);location.reload()}
+el('refresh').onclick=refresh
+el('create').onclick=()=>{
+  const [kind,id]=JSON.parse(el('offers').value)
+  act(el('create'),'/simulate',{'X-Kind':kind,'X-Offer':id})
+}

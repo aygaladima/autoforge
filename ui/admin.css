@@ -1,0 +1,30 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f9;color:#172942;font:15px system-ui,sans-serif}
+header,.row{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+header{background:#13253d;color:white;padding:18px 6%;font-size:21px}
+header span,td span{border-radius:20px;background:#ffebc3;color:#794306;padding:5px 11px;font-size:13px}
+header button{margin-left:auto}
+main{max-width:1180px;margin:5vh auto;padding:0 4%}
+form,article,.scroll{background:white;border:1px solid #dde4eb;border-radius:14px}
+form{max-width:400px;padding:34px;margin:12vh auto 0}
+input,select,button{font:inherit;padding:11px;border-radius:8px;border:1px solid #ccd6df}
+input,form button{display:block;width:100%;margin:10px 0}
+button{background:#006e62;color:white;cursor:pointer;border-color:transparent;font-weight:600}
+button:hover{background:#075448}
+button:disabled{opacity:.5}
+small,p,th,label{color:#53657b}
+small{letter-spacing:1px;font-weight:700}
+.row{justify-content:space-between;margin:24px 0 14px}
+h1{margin:6px 0 20px;font-size:32px;letter-spacing:-1px}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:14px}
+article{padding:20px}
+strong{display:block;font-size:26px;margin-top:10px}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left}
+th,td{padding:15px;border-bottom:1px solid #edf0f5}
+th{font-size:13px;background:#fafbfc}
+td button{padding:6px 12px}
+.ready,.delivered{background:#d4f5e9;color:#005944}
+.exception,#message{color:#aa302c}
+#message{margin:12px auto;text-align:center}
+#controls>*{margin-bottom:6px}

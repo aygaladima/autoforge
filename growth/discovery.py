@@ -4,6 +4,21 @@ from html import escape
 from growth.views import page
 
 GUIDES = {
+    "/learn/pricing-currency": (
+        "How to prepare a six-item pricing sheet in one currency",
+        "Check costs and selling prices before comparing gross profit across six products.",
+        "planner-v1", "Preview the personalized planner",
+        """<h2>Start with a consistent unit</h2>
+        <p>If ten prints cost 8,000 naira to produce, enter 800 as the cost of one print.
+        At a selling price of 1,200 each, ten sales leave 4,000 before overheads.
+        Entering the batch cost on every row would count the same expense ten times.</p>
+        <h2>Check the currency before adding rows</h2>
+        <p>A currency label cannot convert a supplier invoice. Convert foreign costs separately
+        using a documented rate and date. Use the same currency for cost and price.
+        The checkout currency pays for the template and is separate from those figures.</p>
+        <h2>Review your six items</h2>
+        <p>Choose distinct item names. Replace the sample units, costs and selling prices in Calc.
+        Check one row by hand before relying on the total. A zero price leaves margin blank.</p>"""),
     "/learn/margin": (
         "How to calculate gross margin",
         "Compare gross margin and markup using the same notebook sale, then check whether a price covers direct costs.",

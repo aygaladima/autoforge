@@ -70,6 +70,8 @@ class Delivery(unittest.TestCase):
             with self.subTest(offer=key, choice=choice):
                 self.cookie = ""
                 fields = dict(EXAMPLES[key], **choice) if choice else {}
+                if choice.get("type") == "Invoice":
+                    fields["reference"] = "I-017"
                 sheet = key in ("planner-v1", "pricing-v1")
                 flat = "fods" if sheet else "fodt"
                 ext = "zip" if bundle else flat

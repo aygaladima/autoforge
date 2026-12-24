@@ -114,6 +114,8 @@ class Listings:
             if set(data) != {name} or data[name] not in choices:
                 raise ValueError
             fields = dict(self.examples[key], **data)
+            if key == "billing-v1" and fields["type"] == "Invoice":
+                fields["reference"] = "I-017"
             self.validate(key, fields)
         elif data:
             raise ValueError

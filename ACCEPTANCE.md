@@ -12,6 +12,8 @@
 
 ## Private acceptance procedure
 
+Final private evidence is in [CHECKPOINT.md](CHECKPOINT.md). The networkless worker passed all 108 tests in one run with no skips. The disposable restore and rollback drills passed.
+
 Record the source SHA, image IDs, host, operator, time, test output and any exception for every run. See CHECKPOINT.md for the recorded project run. Never add listing checks to discovery totals.
 
 1. Follow [OWNER.md](OWNER.md) and [RELEASE.md](RELEASE.md). Compare package hashes and review browser certificate trust. Start paused and provision a test owner, operator, viewer and two distinct test buyers.

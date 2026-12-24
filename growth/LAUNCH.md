@@ -1,6 +1,6 @@
 # Launch review · private draft
 
-These offers were exercised with Agent 2's product-engine e7bfe0a and Core fb90941. The prices below come from production/catalog.json and remain proposals. No market demand, commercial approval, platform eligibility or sales are established. Use the synthetic examples in the combined storefront for review. Guide and Review are integration fixtures only.
+These offers were exercised with integrated main 069996c including Agent 2’s templates and Core's independent worker. The prices below come from production/catalog.json and remain proposals. No market demand, commercial approval, platform eligibility or sales are established. Use the synthetic examples in the combined storefront for review. Guide and Review are integration fixtures only.
 
 ## Price and profit planner · USD 7.00
 
@@ -28,9 +28,9 @@ A small shop can use one sheet to compare units, unit cost and selling price. Th
 
 Only predefined synthetic requirements are accepted. The sandbox does not deliver custom work to actual customers. Before release, review real requirements handling, rendering in supported editors, template rights, pricing, provider eligibility, customer policies, access control and fulfilment recovery. Require owner authorization before activating any channel.
 
-## Phase 2 launch decisions · operator review only
+## Phase 3 launch decisions · operator review only
 
-Reviewed against main 51d5364 with Agent 2's templates 00ea806. All four proposed prices above match the integrated USD minor-unit catalogue. These are untested pricing proposals. Review support time, provider fees, taxes and payout costs before choosing a margin. No discount, sales target or customer count is implied. The single-item sample invoice total of USD 153.00 is unrelated to its USD 6.00 template service price.
+Reviewed against main 069996c and production/READINESS.md. All four proposed prices above match the integrated USD minor-unit catalogue. These are untested pricing proposals. Review support time, provider fees, taxes and payout costs before choosing a margin. No discount, sales target or customer count is implied. The single-item sample invoice total of USD 153.00 is unrelated to its USD 6.00 template service price.
 
 |Audience and draft channel|Useful first step|Related offer and proposed price|Decision signal after approval|
 |---|---|---|---|
@@ -55,7 +55,7 @@ Keep the editorial drafts private until owner review. Before a pilot, specify th
 |Area|Connection or owner decision|Evidence required to proceed|
 |---|---|---|
 |Hosting and security|Owner-controlled domain, DNS, TLS, private Core and worker, secure secrets and backups|Agent 1 demonstrates authenticated access, cross-customer isolation, abuse limits, rollback and restore. Never forward the demo HTTP server.|
-|Service fulfilment|Core transaction, immutable brief, reviewed template revision and restricted artifact storage|Create a service, stop the worker, restart without resupplying fields, validate matching output, reject replay and verify deletion. Still blocked on Core.|
+|Service fulfilment|Core transaction, immutable brief, reviewed template revision and restricted artifact storage|Create a service, stop the worker, restart without resupplying fields, validate matching output, reject replay and verify deletion. Independent restart verified in the sandbox. Confirm retention and interrupted session recovery before launch.|
 |Orders and money|Agent 1's authorized provider sandbox, for example an eligible hosted checkout or Paystack account|Verify country, currency, fees, payouts and tax requirements. Test signed events, mismatches, duplicates, failed checkout, refunds and reconciliation. Confirm owner approval before any live key.|
 |Messaging and support|Verified sender domain with SPF, DKIM and DMARC, approved provider and monitored inbox if email is enabled|Test consent scope, unsubscribe suppression, bounce handling, duplicate prevention, redaction, escalation and stop control with authorized test recipients. Optional marketing stays disabled otherwise.|
 |Search and acquisition|Canonical domain, reviewed copy and optionally a verified search console|Replace loopback URLs and exclude fixtures. Validate production sitemap, crawl policy, metadata, internal links and accessibility before enabling indexing. No submission from this branch.|
@@ -63,3 +63,27 @@ Keep the editorial drafts private until owner review. Before a pilot, specify th
 |Release authority|Owner and integration review|Approve pricing, licence, customer policies, supported editors and operational responsibilities. Record sign-off on the tested revision and a rollback owner.|
 
 The local Python workflows need no AI subscription or external marketing account. A live provider may have fees. Obtain authorization before making commitments.
+
+## Phase 3 evidence and approval checklist
+
+The current catalogue has one digital product and three services. No price has owner approval on record. Internal Guide and Review fixtures are excluded from the commercial proposal. The following previews are synthetic PDFs for inspection. Only the editable format in the last column is delivered at checkout.
+
+|Offer|Proposed price|Example to verify|Delivered file|
+|---|---:|---|---|
+|Price and profit planner|USD 7|[Six rows, gross profit 366.00](../production/previews/pricing-v1.pdf)|.fods|
+|Personalized pricing planner|USD 12|[Sample Paper Co, NGN](../production/previews/planner-v1.pdf). The form changes only the label to NGN, GBP, EUR or USD.|.fods|
+|Editable project brief|USD 9|[March deadline](../production/previews/brief-v1.pdf). Choose March 1 or April 1, 2027.|.fodt|
+|Single-item quotation or invoice|USD 6|[Quotation Q-017](../production/previews/quotation.pdf) or [Invoice I-017](../production/previews/invoice.pdf). Only the document type and corresponding reference and date label change.|.fodt|
+
+**Support copy for review.** Save your download before editing. Open spreadsheets in LibreOffice Calc and documents in Writer. If a margin is blank, check for a zero price. Recalculate invoice totals manually after editing line items. A PDF illustrates a fixed example. Your selected options appear in the editable download. Never enable macros. If the order reference looks wrong, stop and contact the operator with the reference only. See [customer instructions](../production/GUIDE.md) and [compatibility evidence](../production/READINESS.md).
+
+- [x] Match current titles, prices, formats and preview scope to the reviewed templates.
+- [x] Exercise all four synthetic purchases and restart all three custom services without resupplying fields.
+- [x] Check mobile and desktop delivery, consent withdrawal, draft suppression, support and replay denial.
+- [ ] Obtain owner sign-off for each price, licence, customer policy and supported application. Verify current supplier fees and unit economics.
+- [ ] Verify production isolation, session loss recovery, retention and restoring private artifacts. Obtain an accessibility review of final pages and samples.
+- [ ] Verify merchant eligibility, permitted currencies, real checkout wiring, test settlements, disputes, refunds and receipt reconciliation with authorization.
+- [ ] Approve a support contact and escalation coverage. Test any separately authorized messaging provider, suppression and emergency stop. Keep optional marketing off until approved.
+- [ ] Approve final public URLs, policies and release revision. Do not index or publish the sandbox.
+
+See [operator controls](CONTROLS.md) and [external integration requirements](CONNECTIONS.md). The checked items describe local evidence only.

@@ -56,3 +56,31 @@ python -m growth.browser --production-demo
 ```
 
 When the reviewed Core loader is present, replace the volatile handoff through that interface and test each service through checkout, process restart, binding lookup, quality validation, receipt attribution, scoped download and replay rejection. Do not manually restore fields in the success test. Verify a missing snapshot fails without emitting a file. Keep the January 8, 2027 Africa/Lagos cutoff.
+
+## Phase 3 · 24 December 2026 · Africa/Lagos
+
+This entry supersedes the Phase 2 blockers above. PRs #5, #6 and #7 merged. Growth-engine fast-forwarded from eb7f242 to main 069996c. Reconciliation d03b853 retained Core's final-confirmation handoff and added session ownership checks, integrated privacy disclosure and durable regressions. Implementation 0f945b9 is under review in [PR #8](https://github.com/aygaladima/autoforge/pull/8). Use git rev-parse HEAD for the subsequent checkpoint revision. No shared Core, catalogue or production files changed.
+
+### Evidence
+
+- Final default discovery ran 78 tests with 77 passes and the optional LibreOffice case skipped. The optional case passed with AUTOFORGE_EXPORT_TESTS=1 during the earlier run that exposed an existing-order form regression. Keeping the unavailable form disabled fixed the regression. The specific Core regression and the complete default run passed again. The 29 joint product, listing and durable tests overlap discovery.
+- Three real worker process exits followed by a normal app.py worker recovered the GBP planner, April 1 brief and Invoice after 121.1 seconds with no clock shift or resupplied fields. The slow harness is in the shared workspace at /workspace/verify_worker_restart.py. The committed tests use an accelerated first lease clock and separate processes. Recovery, wrong-session access, expiry, replay and one-time delivery passed.
+- A separate API, shop and worker delivered all four offers at both 375 and 1280 pixels. The new growth.journey ran at 320, 375 and 1280 pixels and verified guide discovery, preview, selection, confirmation, USD 6 simulated receipt, I-017 document with USD 153 example total, delivery, support response and escalation. Support event IDs are now separate from ticket IDs. Contact and marketing controls were exercised only with synthetic IDs.
+- See growth/README.md, CONTROLS.md, CONNECTIONS.md and LAUNCH.md for repeatable commands, release gates, proposals and claim limits. Changed growth web, views, style, discovery, listings, tools, support, workflow, outreach, monitor, journey and related tests. No live integrations, spending, public release or real demand observations. External provider pricing and account terms remain unverified because requests for official pages returned 403.
+
+### Remaining work
+
+Agent 1 review requested for the separate session-link transaction after order creation and the shop-source category. Agent 2 review requested for sample references and format copy. Delivery remains FODS or FODT for the four approved-for-testing offers. Pricing, licence and commercial release are pending owner approval. Consent and referral rehearsals have no sender. Actual public monitoring, email confirmation and marketing dispatch are unconnected. Do not claim live readiness.
+
+Before the January 8, 2027 Africa/Lagos cutoff, start the next run from the repository root.
+
+```sh
+TZ=Africa/Lagos date
+git status -sb && git fetch origin main && gh pr list && gh pr view 8 --comments
+cat AGENTS.md ARCHITECTURE.md BOARD.md CHECKPOINT.md growth/CHECKPOINT.md
+git diff HEAD...origin/main -- core.py integration.py growth production
+python -m unittest discover -v
+python -m growth.journey
+```
+
+Review upstream changes before editing. Prioritize interrupted checkout recovery with Agent 1, then recheck catalogue, terms and compatibility with Agent 2. Continue sandbox-only verification unless separately authorized.

@@ -114,3 +114,19 @@ class Combined(test_web.Web):
         self.assertEqual(report["paid_by_source"], {"guide": 1})
         self.assertEqual(report["paid_order_states"], {"ready": 1})
         self.assertEqual(report["attempts_without_receipt"], 0)
+
+    def test_demo_assets_and_price_tool(self):
+        from growth.listings import PREVIEWS
+        for key, samples in PREVIEWS.items():
+            page = self.request("/offers/" + key)
+            for name, _ in samples:
+                link = "/samples/" + name + ".pdf"
+                self.assertIn(link.encode(), page)
+                self.assertTrue(self.request(link).startswith(b"%PDF-"))
+        self.request("/samples/../planner.fods", 404)
+        path = "/tools/price"
+        for cost, percent, expected in [(400, 20, b"500 minor units"), (100, 33, b"150 minor units")]:
+            body = self.request(path, data=dict(token=self.token(path), cost=cost, percent=percent))
+            self.assertIn(expected, body)
+        self.request(path, 400, dict(token=self.token(path), cost=400, percent=100))
+        self.assertFalse(self.shop.store.dashboard())

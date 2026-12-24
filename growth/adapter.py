@@ -1,11 +1,12 @@
 """Trusted, single-process sandbox adapter. No network or shared DB writes."""
+import re
 from collections import Counter
 from datetime import UTC, datetime
 from unicodedata import category
 
 from jsonschema import ValidationError
 
-from core import SCHEMAS, uid
+from core import SAMPLES, SCHEMAS, uid
 
 
 def check(name, record):
@@ -13,6 +14,8 @@ def check(name, record):
         SCHEMAS[name].validate(record)
     except ValidationError as exc:
         raise ValueError("Invalid v1 record") from exc
+    if not re.fullmatch(r"[!-~]+", record["id"]):
+        raise ValueError("Expected printable ASCII identifier")
     for value in record.values():
         if isinstance(value, str) and (value != value.strip() or
                                        any(category(c).startswith("C") for c in value)):
@@ -102,14 +105,14 @@ class Growth:
                     "kind": kind, "offer_id": oid, "sent": False}
 
     def checkout(self, store, kind, offer_id, source="direct", campaign=None):
-        from core import SAMPLES, simulate
+        from core import simulate
         from secrets import token_bytes
 
-        if kind != "product" or self.offer(kind, offer_id) != SAMPLES["product"]:
+        if self.offer(kind, offer_id) != store.offers.get((kind, offer_id)):
             raise ValueError("Unsupported checkout")
         attempt = uid()
         self.record(attempt, "checkout", kind, offer_id, source, campaign)
-        oid = simulate(store, token_bytes(32))
+        oid = simulate(store, token_bytes(32), kind, offer_id)
         self._orders[oid] = attempt
         return oid
 
@@ -135,10 +138,18 @@ class Growth:
                                for (k, o, c), v in groups.items()])
 
 
-def sample():
-    from core import SAMPLES
+def sample(samples=SAMPLES):
     growth = Growth()
     for kind in ("product", "service"):
-        growth.add(kind, SAMPLES[kind])
-    growth.draft(SAMPLES["marketing_campaign"])
+        growth.add(kind, samples[kind])
+    growth.draft(samples["marketing_campaign"])
     return growth
+
+
+def growth(samples):
+    """Core Store growth callback. Return detached validated lists."""
+    catalogue = sample(samples)
+    if samples["product"]["id"] != "p1":
+        raise ValueError("Legacy demo requires p1")
+    return {kind: [catalogue.offer(kind, samples[kind]["id"])]
+            for kind in ("product", "service")} | {"marketing_campaign": catalogue.history}

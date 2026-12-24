@@ -1,14 +1,15 @@
 import unittest
+from copy import deepcopy
 from unittest.mock import patch
 
 from core import SAMPLES, Store
-from growth.adapter import Growth, sample
+from growth.adapter import Growth, growth, sample
 
 
 class Adapter(unittest.TestCase):
     def setUp(self):
         self.g = sample()
-        self.store = Store(":memory:")
+        self.store = Store(":memory:", growth=growth)
         self.addCleanup(self.store.db.close)
 
     def test_catalogue(self):
@@ -67,7 +68,7 @@ class Adapter(unittest.TestCase):
 
     def test_journey(self):
         with self.assertRaises(ValueError):
-            self.g.checkout(self.store, "service", "s1")
+            self.g.checkout(self.store, "service", "p1")
         self.g.transition("m1", "approved")
         oid = self.g.checkout(self.store, "product", "p1", "campaign", "m1")
         self.store.work()
@@ -78,3 +79,16 @@ class Adapter(unittest.TestCase):
         self.assertEqual(report["simulated_minor_units"], {"USD": 500})
         self.assertEqual(report["checkout_to_paid"], .5)
         self.assertEqual(report["breakdown"][0]["counts"]["paid"], 1)
+
+    def test_core_handoff(self):
+        fixtures = deepcopy(SAMPLES)
+        records = growth(fixtures)
+        records["product"][0]["title"] = "Changed"
+        self.assertEqual(fixtures, SAMPLES)
+        for bad in ("é", "x y", "s1\n"):
+            with self.assertRaises(ValueError):
+                growth(dict(fixtures, service=dict(fixtures["service"], id=bad)))
+        oid = self.g.checkout(self.store, "service", "s1")
+        self.assertTrue(self.store.work())
+        self.assertIn(b"sample review", self.store.download(oid, self.store.approve(oid)))
+        self.assertEqual(self.g.report(self.store)["simulated_minor_units"], {"USD": 900})

@@ -1,0 +1,96 @@
+import re
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPConnection
+from urllib.parse import urlencode
+
+from core import mock_produce
+from growth.web import Shop
+
+
+class Web(unittest.TestCase):
+    def setUp(self):
+        self.shop = Shop(0)
+        self.shop.timeout = 2
+        self.addCleanup(self.shop.server_close)
+        self.pool = ThreadPoolExecutor(1)
+        self.addCleanup(self.pool.shutdown)
+        self.cookie = ""
+
+    def request(self, path, status=200, data=None, **headers):
+        def send():
+            conn = HTTPConnection(*self.shop.server_address, timeout=2)
+            conn.request("GET" if data is None else "POST", path,
+                         None if data is None else urlencode(data),
+                         {"Cookie": self.cookie, "Content-Type": "application/x-www-form-urlencoded", **headers})
+            response = conn.getresponse()
+            body = response.read()
+            conn.close()
+            self.assertEqual(response.status, status)
+            self.assertEqual(response.getheader("Cache-Control"), "no-store")
+            if response.getheader("Set-Cookie"):
+                self.cookie = response.getheader("Set-Cookie").split(";")[0]
+            return body
+
+        future = self.pool.submit(send)
+        self.shop.handle_request()
+        return future.result()
+
+    def token(self, path):
+        return re.search(b'name="token" value="([a-f0-9]+)"', self.request(path))[1].decode()
+
+    def test_order(self):
+        self.request("/")
+        self.request("/product")
+        payload = dict(token=self.token("/checkout"), offer="p1")
+        self.request("/checkout", 303, payload)
+        self.request("/checkout", 403, payload)
+        self.request("/checkout", 303, dict(payload, token=self.token("/checkout")))
+        self.assertEqual(len(self.shop.store.dashboard()), 1)
+        oid = self.shop.store.dashboard()[0]["id"]
+        cookie, self.cookie = self.cookie, ""
+        self.assertNotIn(oid.encode(), self.request("/order"))
+        self.request("/download", 400, dict(token=self.token("/checkout")))
+        self.cookie = cookie
+        data = self.request("/download", 200, dict(token=self.token("/order")))
+        self.assertEqual(data, mock_produce(dict(order_id=oid)))
+        self.assertIn(b"delivered", self.request("/order"))
+        self.request("/download", 400, dict(token=self.token("/checkout")))
+
+    def test_forgery(self):
+        self.request("/", 403, Host="invalid")
+        self.request("/checkout", 403, dict(offer="p1"))
+        token = self.token("/checkout")
+        self.request("/checkout", 403, dict(token=token, offer="p1"), Origin="https://example.org")
+        self.request("/checkout", 403, [("token", token), ("offer", "p1"), ("offer", "p1")])
+        for fields in (dict(offer="s1"), dict(offer="p1", amount=1), dict(offer="p1", status="paid")):
+            self.request("/checkout", 400, dict(fields, token=self.token("/checkout")))
+        self.assertFalse(self.shop.store.dashboard())
+        self.request("/admin", 404)
+
+    def test_support(self):
+        self.request("/service", 200, dict(token=self.token("/service"), material="Document", topic="Clarity"))
+        for topic in ("Security incident", "Refund or dispute", "Helpful", "Compatibility"):
+            self.request("/support", 200, dict(token=self.token("/support"), topic=topic))
+        self.assertEqual(len(self.shop.queue), 4)
+        self.assertEqual(self.shop.growth.report(self.shop.store)["actions"]["feedback"], 1)
+        self.assertNotIn(b"<script>", self.request("/support", 400,
+                         dict(token=self.token("/support"), topic="<script>")))
+        self.request("/service", 400, dict(token=self.token("/service"), topic="Clarity", material="other"))
+
+    def test_calculator(self):
+        self.request("/tools", 400, dict(token=self.token("/tools"), cost=7, margin=0))
+        self.assertIn(b"3 sales", self.request("/tools", 200,
+                      dict(token=self.token("/tools"), cost=7, margin=3)))
+        self.request("/product?from=calculator")
+        self.assertEqual(self.shop.growth.events[-1]["source"], "calculator")
+
+    def test_service_order(self):
+        result = self.request("/service", 200, dict(token=self.token("/service"),
+                              material="Document", topic="Formatting"))
+        token = re.search(b'name="token" value="([a-f0-9]+)"', result)[1].decode()
+        self.request("/checkout", 303, dict(token=token, offer="s1"))
+        self.assertIn(b"Review", self.request("/order"))
+        self.assertEqual(self.shop.queue[0]["order_id"], self.shop.store.dashboard()[0]["id"])
+        data = self.request("/download", 200, dict(token=self.token("/order")))
+        self.assertIn(b"sample review", data)

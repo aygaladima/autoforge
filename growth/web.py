@@ -9,13 +9,16 @@ from core import Store, uid
 from growth.adapter import growth, sample
 from growth.support import REQUIREMENTS, enquire
 from growth.views import page, render, service_confirmation
+import time
+from artifacts import MIME
+from core import digest
 from growth.listings import COPY, Listings
 
 
 class Shop(HTTPServer):
-    def __init__(self, port=8090, production_demo=False):
-        super().__init__(("127.0.0.1", port), Handler)
-        self.listings = Listings() if production_demo else None
+    def __init__(self, port=8090, production_demo=False, store=None, bind="127.0.0.1"):
+        super().__init__((bind, port), Handler)
+        self.listings = Listings(store) if production_demo else None
         self.store = self.listings.store if self.listings else Store(":memory:", growth=growth)
         self.growth = self.listings.tracker if self.listings else sample()
         self.sessions = {}
@@ -24,7 +27,7 @@ class Shop(HTTPServer):
     def service_actions(self):
         # HTTPServer invokes this on the SQLite owner's thread while serving.
         # Core owns job eligibility, backoff and the retry limit.
-        if self.store.health()["queue"]:
+        if not self.store.integrated and self.store.health()["queue"]:
             self.store.tick()
 
     def server_close(self):
@@ -71,6 +74,15 @@ class Handler(BaseHTTPRequestHandler):
         except CookieError:
             return self.reply(400)
         self.sid = cookie.value if cookie else None
+        now = time.time()
+        shop.sessions = {sid: state for sid, state in shop.sessions.items() if state["expires"] > now}
+        if (shop.store.integrated and self.sid and self.sid.isascii() and len(self.sid)==32
+                and self.sid not in shop.sessions):
+            recovered = shop.store.db.execute("SELECT oid,expires FROM shop_sessions WHERE customer=? AND expires>?",
+                                              (digest(self.sid), now)).fetchone()
+            if recovered:
+                shop.sessions[self.sid] = dict(token=uid(), expires=recovered["expires"], order=recovered["oid"],
+                                               source="direct", requests=0, brief=None)
         self.new = self.sid not in shop.sessions
         if self.new:
             if self.command != "GET":
@@ -78,8 +90,9 @@ class Handler(BaseHTTPRequestHandler):
             if len(shop.sessions) >= 100:
                 return self.reply(429)
             self.sid = uid()
-            shop.sessions[self.sid] = dict(token=uid(), order=None, source="direct", requests=0, brief=None)
+            shop.sessions[self.sid] = dict(token=uid(), expires=now+1800, order=None, source="direct", requests=0, brief=None)
         session = shop.sessions[self.sid]
+        self.customer = {"id": digest(self.sid)}
         session["requests"] += 1
         if session["requests"] > 200:
             return self.reply(429)
@@ -141,7 +154,7 @@ class Handler(BaseHTTPRequestHandler):
             key = self.path.removeprefix("/offers/")
             if key not in shop.listings.rows or session["order"]:
                 raise ValueError
-            session["order"] = shop.listings.order(key, data, session["source"])
+            session["order"] = shop.listings.order(key, data, session["source"], self.customer)
             return self.fulfil()
         if self.path == "/checkout" and data in ({"offer": "p1"}, {"offer": "s1"}):
             service = data["offer"] == "s1"
@@ -150,7 +163,7 @@ class Handler(BaseHTTPRequestHandler):
             if session["order"] is None:
                 session["order"] = shop.growth.checkout(
                     shop.store, "service" if service else "product", data["offer"],
-                    "direct" if service else session["source"])
+                    "direct" if service else session["source"], customer=self.customer)
                 if service:
                     session["brief"]["order_id"] = session["order"]
                 return self.fulfil()
@@ -162,12 +175,23 @@ class Handler(BaseHTTPRequestHandler):
             oid = session["order"]
             key = next(row["offer_id"] for row in shop.store.dashboard() if row["id"] == oid)
             ext = COPY[key][0] if key in COPY else "txt"
+            if shop.store.integrated:
+                if not shop.store.db.execute("SELECT 1 FROM orders WHERE id=? AND customer_id=?",
+                                             (oid, self.customer["id"])).fetchone():
+                    raise PermissionError()
+                return self.reply(200, shop.store.download(oid, shop.store.approve(oid), self.customer["id"]),
+                                  MIME[ext], ext=ext)
             return self.reply(200, shop.store.download(oid, shop.store.approve(oid)),
                               "application/octet-stream", ext=ext)
         if ((self.path == "/service" and set(data) == {"material", "topic"}
              and data["topic"] in REQUIREMENTS) or
                 (self.path == "/support" and set(data) == {"topic"})):
             answer = enquire(shop.growth, shop.queue, **data)
+            if shop.store.integrated and shop.queue:
+                ticket = shop.queue[-1]
+                with shop.store.db:
+                    shop.store.db.execute("INSERT OR IGNORE INTO activity(id,category,detail) VALUES(?, 'support', ?)",
+                                          (ticket["id"], ticket["topic"]))
             if self.path == "/service":
                 session["brief"] = shop.queue[-1]
                 return self.reply(200, service_confirmation(answer, session["token"]))
@@ -183,10 +207,30 @@ class Handler(BaseHTTPRequestHandler):
         raise ValueError
 
     def fulfil(self):
-        self.server.store.tick()
+        if not self.server.store.integrated:
+            self.server.store.tick()
+        else:
+            state = self.server.sessions[self.sid]
+            with self.server.store.db as db:
+                db.execute("INSERT OR IGNORE INTO shop_sessions VALUES(?,?,?)",
+                           (self.customer["id"], state["order"], int(state["expires"])))
         return self.reply(303, location="/order")
 
-    do_GET = do_POST = dispatch
+    def handle_route(self):
+        shop = self.server
+        if not shop.store.integrated:
+            return self.dispatch()
+        before = len(shop.growth.events)
+        try:
+            return self.dispatch()
+        finally:
+            with shop.store.db:
+                for ev in shop.growth.events[before:]:
+                    detail = " / ".join(ev[k] for k in ("action", "offer_id", "source"))
+                    shop.store.db.execute("INSERT INTO activity(id,category,detail) VALUES(?, 'growth', ?)",
+                                          (ev["id"], detail))
+
+    do_GET = do_POST = handle_route
 
 
 if __name__ == "__main__":

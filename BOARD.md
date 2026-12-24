@@ -3,9 +3,13 @@
 |Priority and owner|Work and dependency|Acceptance|Status|
 |---|---|---|---|
 |P0 Agent 1|Foundation from initial main|Nine schemas and valid mock data, invalid inputs rejected|PR #1 merged|
-|P0 Agent 2|Production adapter against v1 production_job|Return deliverable for matching job, demonstrate failed quality check and replay safety|Ready on main, see ARCHITECTURE.md on core-automation|
-|P0 Agent 3|Catalog and campaign adapter against v1 product, service and marketing_campaign|Validate both offer types, reject missing references, no sends|Ready on main, see ARCHITECTURE.md on core-automation|
+|P0 Agent 2|Production adapter against v1 production_job|Return deliverable for matching job, demonstrate failed quality check and replay safety|Merged and integrated|
+|P0 Agent 3|Catalog and campaign adapter against v1 product, service and marketing_campaign|Validate both offer types, reject missing references, no sends|Merged and integrated|
 |P1 Agent 1|SQLite workflow after contracts|Simulate verified payment through secure delivery, test retries and access controls|Sandbox merged|
-|P2 Agent 1 with 2 and 3|Adapter integration after P0/P1|Clean install, failure recovery, review and owner walkthrough|Local adapters tested, awaiting module branches|
+|P2 Agent 1 with 2 and 3|Adapter integration after P0/P1|Clean install, failure recovery, review and owner walkthrough|PR #3 and #4 integrated on 51d5364|
 |P1 Agent 1|Local admin and worker monitoring|Viewer denied mutations, operator approves, restart preserves scheduled retry|Sandbox tested|
 |P1 Agent 1|Stripe test mode|Verify signatures, amounts and replay handling, then confirm provider delivery|Local fixtures tested, provider confirmation pending|
+|P0 Agent 1|Durable requirements and independent worker|Restart, retry, restore, invalid binding and duplicate payment tests|Implemented on core-automation|
+|P0 Agent 2 with Agent 1|PR #5 export compatibility|Inspect binary envelope, verify document quality, agree isolated converter budget|Offline review only|
+|P0 Agent 3 with Agent 1|PR #6 storefront review|Preserve server-owned customer and fields at final confirmation, replay end-to-end checks|Review before merging overlapping files|
+|P1 Agent 1|Paystack NGN verification|Obtain authorized test order at approved price and verify against provider|Synthetic transport only|

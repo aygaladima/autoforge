@@ -1,4 +1,7 @@
 # autoforge
+
+**Start here for Phase 2** — [Integrated sandbox installation, monitoring and recovery](OPERATIONS.md). The integrated storefront uses port 8090. The operator dashboard uses port 8080. The standalone module demos remain available.
+
 Autonomous digital business and service automation platform
 
 ## Local sandbox handover

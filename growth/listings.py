@@ -43,7 +43,7 @@ def combined_growth(samples):
 
 
 class Listings:
-    def __init__(self):
+    def __init__(self, store=None):
         from production import make_production
         from production.demo import EXAMPLES
         from production.requirements import validate
@@ -54,7 +54,7 @@ class Listings:
         self.rows = {}
         self.bindings = {}
         self.tracker = sample()
-        self.store = Store(":memory:", growth=combined_growth, production=self.make({}))
+        self.store = store or Store(":memory:", growth=combined_growth, production=self.make({}))
         for (kind, key), row in self.store.offers.items():
             if key in COPY:
                 self.tracker.add(kind, row)
@@ -96,7 +96,7 @@ class Listings:
         <h2>Demo checkout · {price(row)}</h2><p>One file per browser session. No charge.</p>
         {form('/offers/' + key, token, fields, 'Place demo order')}</article>""")
 
-    def order(self, key, data, source):
+    def order(self, key, data, source, customer=None):
         kind, row = self.rows[key]
         name, choices = self.choices(key)
         if name:
@@ -106,6 +106,9 @@ class Listings:
             self.validate(key, fields)
         elif data:
             raise ValueError
+        if self.store.integrated:
+            return self.tracker.checkout(self.store, kind, key, source,
+                                         fields=fields if name else None, customer=customer)
         oid = self.tracker.checkout(self.store, kind, key, source)
         if name:
             self.bindings[oid, SAMPLES["customer"]["id"], key] = fields

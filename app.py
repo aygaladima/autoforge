@@ -60,6 +60,10 @@ def handler(store, admin, key, viewer=None, stripe=None):
             try:
                 if len(self.headers.get_all("Authorization", [])) > 1 or "Transfer-Encoding" in self.headers or len(self.headers.get_all("Content-Length", [])) > 1:
                     raise ValueError()
+                if route == ("GET", "/favicon.ico"):
+                    self.send_response(204)
+                    self.end_headers()
+                    return
                 if route == ("GET", "/admin"):
                     return self.asset("index.html", "text/html")
                 if route == ("GET", "/admin.js"):
@@ -154,7 +158,13 @@ def handler(store, admin, key, viewer=None, stripe=None):
             except (ValueError, ValidationError, TypeError, RecursionError, KeyError, AttributeError):
                 self.reply(400, {})
 
-        do_GET = do_POST = dispatch
+        def handle_route(self):
+            try:
+                self.dispatch()
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True
+
+        do_GET = do_POST = handle_route
 
     return API
 

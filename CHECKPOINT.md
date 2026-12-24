@@ -15,3 +15,9 @@ Next fetch main and inspect PRs before integration. No Agent 2/3 branches were p
 Fast-forwarded after owner merges of PRs #2, #4 and #3. Baseline 36 discovery tests. API, shop and independent worker use integration.application. All four reviewed offers delivered at 375 and 1280 pixels via Compose. Restored eight delivered records in a new database. The dedicated growth.check_listings suite overlaps discovery coverage. Do not sum suite counts. Keep delivery formats FODS and FODT for current storefront. Additional binary envelope and test-only Paystack verifier are separate from product availability. See OPERATIONS.md.
 
 Review overlapping PR #6 checkout changes with Agent 3 and test PR #5 export artifacts with Agent 2. No live operations, paid services or production authorization. Before any new run refresh origin/main and reviews, then rerun discovery and the joint suite. Final handover cutoff Jan 8 2027 Africa/Lagos.
+
+## Integration verification after 3179b0c
+
+Clean checkout and Docker checks passed. Both widths delivered pricing-v1, planner-v1, billing-v1 and brief-v1 with separate API, shop and worker processes. Restored eight records from the stopped Compose volume. Added regression tests for an abrupt worker process exit, late-owner fencing and restored grant invalidation. Current discovery suite has 48 tests. Run growth.check_listings separately without adding counts.
+
+Review evidence is posted on PRs #5 and #6. All five isolated Agent 2 packages at 7c2710e passed ZIP and embedded format checks. Conversion can exceed the worker lease. PR #6 at eb7f242 overlaps the two growth files. The isolated resolution in the comment on #6 passed discovery and browser delivery. Keep the corrected session binding at confirmation. Do not claim these branches are merged. Recheck their heads and PR #7 before continuing. No real provider transaction, public deployment or external customer traffic.

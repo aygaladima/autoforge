@@ -204,3 +204,55 @@ class Durable(unittest.TestCase):
         for _ in range(10):
             call("/orders","invalid",403)
         call("/orders","invalid",429)
+
+    def test_process_exit_after_claim(self):
+        import subprocess
+        import sys
+        oid = self.service()
+        code = """
+import os, sys
+from integration import application
+worker = application(sys.argv[1])
+worker.prepare = lambda *args: os._exit(73)
+worker.tick()
+"""
+        result = subprocess.run([sys.executable, "-c", code, str(self.path)], timeout=30)
+        self.assertEqual(result.returncode, 73)
+        expiry = self.api.db.execute("SELECT until FROM claims").fetchone()[0]
+        with patch("time.time", return_value=expiry-1):
+            self.assertFalse(self.open().work())
+        with patch("time.time", return_value=expiry):
+            self.assertTrue(self.open().work())
+        self.assertIn(b"Quotation", self.api.download(oid, self.api.approve(oid)))
+        self.assertFalse(self.open().work())
+
+    def test_restored_grant_revocation(self):
+        oid = self.service()
+        self.api.tick()
+        old = self.api.approve(oid)
+        backup = self.path.with_suffix(".backup")
+        restored = self.path.with_suffix(".restored")
+        copy_database(self.path, backup)
+        copy_database(backup, restored, True)
+        store = self.open(restored)
+        with self.assertRaises(PermissionError):
+            store.download(oid, old)
+        self.assertIn(b"Quotation", store.download(oid, store.approve(oid)))
+        with self.assertRaises(FileExistsError):
+            copy_database(backup, restored, True)
+
+    def test_stale_result_is_fenced(self):
+        oid = self.service()
+        old_prepare = self.api.prepare
+
+        def expire(job, produce):
+            result = old_prepare(job, produce)
+            expiry = self.api.db.execute("SELECT until FROM claims").fetchone()[0]
+            with patch("time.time", return_value=expiry):
+                self.assertTrue(self.open().tick())
+            return result
+
+        with patch.object(self.api, "prepare", side_effect=expire):
+            self.assertFalse(self.api.tick())
+        self.assertEqual(len(reports(self.api)["Artifacts"]), 1)
+        self.assertIn(b"Quotation", self.api.download(oid, self.api.approve(oid)))

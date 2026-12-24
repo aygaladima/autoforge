@@ -44,4 +44,5 @@ with sync_playwright() as pw:
             expect(page.locator("#records table")).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), name
         page.click("#exit")
+        expect(page.locator("#login")).to_be_visible()
         page.close()

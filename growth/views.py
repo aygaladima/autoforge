@@ -72,11 +72,11 @@ def render(path, token, order):
         if not order:
             return page("My order", '<h1>No order yet</h1><a href="/product">Explore the guide →</a>')
         status = escape(order["status"])
-        title = escape(SAMPLES[order["kind"]]["title"])
+        title = escape(order["title"])
         content = f"""<h1>My order</h1><h2>{title} · {status}</h2><p>Reference {escape(order['id'])}</p>"""
         if status == "ready":
             content += "<p>Simulated payment verified. Your file is ready for one download.</p>"
-            content += form("/download", token, "", "Download .txt")
+            content += form("/download", token, "", "Download file")
         elif status == "delivered":
             content += "<p>Your one-time download has been used.</p>"
         return page("My order", content + '<p><a href="/support">Get support →</a></p>')

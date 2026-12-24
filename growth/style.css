@@ -45,3 +45,4 @@ nav{order:3;width:100%;justify-content:space-between;gap:6px;font-size:14px}
 main{padding-top:12px}
 form,pre,.card{padding:20px}
 }
+.grid+.grid,.card+.grid{margin-top:20px}

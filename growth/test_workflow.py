@@ -1,0 +1,33 @@
+import json
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from xml.etree import ElementTree as ET
+
+from growth.workflow import opportunities, rehearsal, sitemap
+
+
+class Workflow(unittest.TestCase):
+    @patch("socket.socket", side_effect=AssertionError("outbound"))
+    def test_local(self, network):
+        result = rehearsal()
+        self.assertFalse(result["draft"]["sent"])
+        self.assertEqual(result["activity"][-1]["status"], "draft")
+        self.assertEqual(result["report"]["paid"], 1)
+        network.assert_not_called()
+
+    def test_research(self):
+        records = json.loads(Path(__file__).with_name("research.json").read_text())
+        records[0]["observed"]["discovered"] = "2020-01-01"
+        self.assertEqual(opportunities(records)[0]["status"], "owner review")
+        with self.assertRaises(ValueError):
+            opportunities(records * 2)
+        records[0]["estimate"]["price_minor"] = True
+        with self.assertRaises(ValueError):
+            opportunities(records)
+
+    def test_sitemap(self):
+        tree = ET.fromstring(sitemap(["/tools", "/", "/tools"]))
+        self.assertEqual(len(tree), 2)
+        with self.assertRaises(ValueError):
+            sitemap(["//outside"])

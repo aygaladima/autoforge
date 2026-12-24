@@ -1,5 +1,5 @@
 """Private disposable storefront. Run with python -m growth.web."""
-from http.cookies import SimpleCookie
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from sqlite3 import Error
@@ -8,14 +8,16 @@ from urllib.parse import parse_qsl
 from core import Store, uid
 from growth.adapter import growth, sample
 from growth.support import REQUIREMENTS, enquire
-from growth.views import page, render
+from growth.views import page, render, service_confirmation
+from growth.listings import COPY, Listings
 
 
 class Shop(HTTPServer):
-    def __init__(self, port=8090):
+    def __init__(self, port=8090, production_demo=False):
         super().__init__(("127.0.0.1", port), Handler)
-        self.store = Store(":memory:", growth=growth)
-        self.growth = sample()
+        self.listings = Listings() if production_demo else None
+        self.store = self.listings.store if self.listings else Store(":memory:", growth=growth)
+        self.growth = self.listings.tracker if self.listings else sample()
         self.sessions = {}
         self.queue = []
 
@@ -34,7 +36,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def reply(self, code, body="", mime="text/html; charset=utf-8", location=None):
+    def reply(self, code, body="", mime="text/html; charset=utf-8", location=None, ext="txt"):
         self.send_response(code)
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self'; "
@@ -47,7 +49,7 @@ class Handler(BaseHTTPRequestHandler):
         if getattr(self, "new", False):
             self.send_header("Set-Cookie", f"demo={self.sid}; HttpOnly; SameSite=Strict; Path=/")
         if isinstance(body, bytes):
-            self.send_header("Content-Disposition", 'attachment; filename="autoforge.txt"')
+            self.send_header("Content-Disposition", f'attachment; filename="autoforge.{ext}"')
         self.end_headers()
         self.wfile.write(body if isinstance(body, bytes) else body.encode())
 
@@ -58,7 +60,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403)
         if self.command == "GET" and self.path == "/style.css":
             return self.reply(200, Path(__file__).with_name("style.css").read_text(), "text/css")
-        cookie = SimpleCookie(self.headers.get("Cookie", "")).get("demo")
+        try:
+            cookie = SimpleCookie(self.headers.get("Cookie", "")).get("demo")
+        except CookieError:
+            return self.reply(400)
         self.sid = cookie.value if cookie else None
         self.new = self.sid not in shop.sessions
         if self.new:
@@ -75,16 +80,30 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.command == "POST":
                 return self.submit(session)
-            if self.path == "/product?from=calculator":
+            if self.path in ("/product?from=calculator", "/offers/pricing-v1?from=calculator"):
                 session["source"] = "calculator"
-                self.path = "/product"
+                self.path = self.path.split("?")[0]
             if self.path in ("/", "/product", "/service"):
                 service = self.path == "/service"
                 shop.growth.record(uid(), "visit" if self.path == "/" else "view",
                                    "service" if service else "product", "s1" if service else "p1",
                                    "direct" if service else session["source"])
+            if shop.listings and self.path.startswith("/offers/"):
+                key = self.path.removeprefix("/offers/")
+                kind, _ = shop.listings.rows[key]
+                shop.growth.record(uid(), "view", kind, key, session["source"])
+                return self.reply(200, shop.listings.detail(key, session["token"]))
             order = next((r for r in shop.store.dashboard() if r["id"] == session["order"]), None)
-            return self.reply(200, render(self.path, session["token"], order))
+            if order:
+                order["title"] = shop.store.offers[order["kind"], order["offer_id"]]["title"]
+            body = render(self.path, session["token"], order)
+            if shop.listings:
+                if self.path in ("/", "/products", "/services"):
+                    cards = shop.listings.cards(self.path[1:-1])
+                    body = body.replace("</main>", cards + "</main>")
+                elif self.path == "/tools":
+                    body = body.replace("</main>", '<a href="/offers/pricing-v1?from=calculator">Compare item margins →</a></main>')
+            return self.reply(200, body)
         except LookupError:
             return self.reply(404, page("Missing", "<h1>Page unavailable</h1>"))
         except (ValueError, Error, PermissionError):
@@ -106,6 +125,12 @@ class Handler(BaseHTTPRequestHandler):
         if len(data) != len(pairs) or data.pop("token", "") != session["token"]:
             return self.reply(403)
         session["token"] = uid()
+        if shop.listings and self.path.startswith("/offers/"):
+            key = self.path.removeprefix("/offers/")
+            if key not in shop.listings.rows or session["order"]:
+                raise ValueError
+            session["order"] = shop.listings.order(key, data, session["source"])
+            return self.fulfil()
         if self.path == "/checkout" and data in ({"offer": "p1"}, {"offer": "s1"}):
             service = data["offer"] == "s1"
             if service and not session["brief"]:
@@ -116,39 +141,49 @@ class Handler(BaseHTTPRequestHandler):
                     "direct" if service else session["source"])
                 if service:
                     session["brief"]["order_id"] = session["order"]
-                for _ in range(3):
-                    if not shop.store.work():
-                        break
+                return self.fulfil()
             elif not any(r["id"] == session["order"] and r["offer_id"] == data["offer"]
                          for r in shop.store.dashboard()):
                 raise ValueError
             return self.reply(303, location="/order")
         if self.path == "/download" and not data and session["order"]:
             oid = session["order"]
-            return self.reply(200, shop.store.download(oid, shop.store.approve(oid)), "text/plain")
+            key = next(row["offer_id"] for row in shop.store.dashboard() if row["id"] == oid)
+            ext = COPY[key][0] if key in COPY else "txt"
+            return self.reply(200, shop.store.download(oid, shop.store.approve(oid)),
+                              "application/octet-stream", ext=ext)
         if ((self.path == "/service" and set(data) == {"material", "topic"}
              and data["topic"] in REQUIREMENTS) or
                 (self.path == "/support" and set(data) == {"topic"})):
             answer = enquire(shop.growth, shop.queue, **data)
             if self.path == "/service":
                 session["brief"] = shop.queue[-1]
-                from growth.views import service_confirmation
                 return self.reply(200, service_confirmation(answer, session["token"]))
             return self.reply(200, page("Support", f"<h1>Support</h1><p>{answer}</p>"))
         if self.path == "/tools" and set(data) == {"cost", "margin"}:
             cost, margin = int(data["cost"]), int(data["margin"])
             if 1 <= cost <= 99999999 and 1 <= margin <= 99999999:
                 units = (cost + margin - 1) // margin
+                target = "/offers/pricing-v1" if shop.listings else "/product"
                 return self.reply(200, page("Estimate", f"<h1>{units} sales to break even</h1>"
                     '<p>Estimate only. Assumes constant costs and contribution.</p>'
-                    '<a href="/product?from=calculator">Explore a digital product checkout →</a>'))
+                    f'<a href="{target}?from=calculator">Explore a digital product checkout →</a>'))
         raise ValueError
+
+    def fulfil(self):
+        for _ in range(3):
+            if not self.server.store.work():
+                break
+        return self.reply(303, location="/order")
 
     do_GET = do_POST = dispatch
 
 
 if __name__ == "__main__":
-    with Shop() as server:
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--production-demo", action="store_true")
+    with Shop(production_demo=parser.parse_args().production_demo) as server:
         print("Private demo at http://127.0.0.1:8090")
         try:
             server.serve_forever()

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "demo-planner",
+    "observed": {
+      "source": "Synthetic exercise based on production/catalog.json",
+      "discovered": "2026-12-24",
+      "segment": "Illustrative small print shop",
+      "problem": "Compare margin across six items",
+      "evidence": "No observed market demand. This is a test case.",
+      "competition": "Not researched"
+    },
+    "estimate": {
+      "offer": "pricing-v1",
+      "complexity": "low",
+      "price_minor": 700,
+      "currency": "USD",
+      "difficulty": "medium",
+      "risks": "Spreadsheet compatibility and untested willingness to pay",
+      "next_action": "Request owner review of the calculator and workbook preview"
+    }
+  }
+]

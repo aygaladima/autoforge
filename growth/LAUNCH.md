@@ -1,6 +1,6 @@
 # Launch review · private draft
 
-These offers were exercised with integrated main f43f65c including Agent 2’s templates and Core's independent worker. The prices below come from production/catalog.json and remain proposals. No market demand, commercial approval, platform eligibility or sales are established. Use the synthetic examples in the combined storefront for review. Guide and Review are integration fixtures only.
+These offers were exercised with integrated main 3a19e06 including Agent 2’s templates and Core's independent worker. The prices below come from production/catalog.json and remain proposals. No market demand, commercial approval, platform eligibility or sales are established. Use the synthetic examples in the combined storefront for review. Guide and Review are integration fixtures only.
 
 ## Price and profit planner · USD 7.00
 
@@ -30,7 +30,7 @@ Only predefined synthetic requirements are accepted. The sandbox does not delive
 
 ## Phase 3 launch decisions · operator review only
 
-Reviewed against main f43f65c and production/READINESS.md. All four proposed prices above match the integrated USD minor-unit catalogue. These are untested pricing proposals. Review support time, provider fees, taxes and payout costs before choosing a margin. No discount, sales target or customer count is implied. The single-item sample invoice total of USD 153.00 is unrelated to its USD 6.00 template service price.
+Reviewed against main 3a19e06 and production/READINESS.md. All four proposed prices above match the integrated USD minor-unit catalogue. These are untested pricing proposals. Review support time, provider fees, taxes and payout costs before choosing a margin. No discount, sales target or customer count is implied. The single-item sample invoice total of USD 153.00 is unrelated to its USD 6.00 template service price.
 
 |Audience and draft channel|Useful first step|Related offer and proposed price|Decision signal after approval|
 |---|---|---|---|
@@ -94,5 +94,5 @@ See [operator controls](CONTROLS.md) and [external integration requirements](CON
 - [x] Check the private overlay resolves with read-only assets. Keep the customer site separate from the discovery demo.
 - [x] Document [owner onboarding](OWNER.md), campaign stop, source limitations and incident recovery.
 - [ ] Agent 1 to validate the TLS overlay, account deployment, order idempotency and staff handoff on the intended host.
-- [ ] Agent 2 to recheck the single-worker format path after any production merge. Preserve I-017 and editable defaults.
+- [x] Recheck the unified worker after PR #11. Invoice I-017 and the four editable defaults match the production inventory.
 - [ ] Obtain the outstanding commercial approvals above. Hosted payment, production feeds, external campaigns and publication remain disabled.

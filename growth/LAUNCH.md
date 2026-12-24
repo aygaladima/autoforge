@@ -1,6 +1,6 @@
 # Launch review · private draft
 
-These offers were exercised with integrated main 069996c including Agent 2’s templates and Core's independent worker. The prices below come from production/catalog.json and remain proposals. No market demand, commercial approval, platform eligibility or sales are established. Use the synthetic examples in the combined storefront for review. Guide and Review are integration fixtures only.
+These offers were exercised with integrated main f43f65c including Agent 2’s templates and Core's independent worker. The prices below come from production/catalog.json and remain proposals. No market demand, commercial approval, platform eligibility or sales are established. Use the synthetic examples in the combined storefront for review. Guide and Review are integration fixtures only.
 
 ## Price and profit planner · USD 7.00
 
@@ -30,7 +30,7 @@ Only predefined synthetic requirements are accepted. The sandbox does not delive
 
 ## Phase 3 launch decisions · operator review only
 
-Reviewed against main 069996c and production/READINESS.md. All four proposed prices above match the integrated USD minor-unit catalogue. These are untested pricing proposals. Review support time, provider fees, taxes and payout costs before choosing a margin. No discount, sales target or customer count is implied. The single-item sample invoice total of USD 153.00 is unrelated to its USD 6.00 template service price.
+Reviewed against main f43f65c and production/READINESS.md. All four proposed prices above match the integrated USD minor-unit catalogue. These are untested pricing proposals. Review support time, provider fees, taxes and payout costs before choosing a margin. No discount, sales target or customer count is implied. The single-item sample invoice total of USD 153.00 is unrelated to its USD 6.00 template service price.
 
 |Audience and draft channel|Useful first step|Related offer and proposed price|Decision signal after approval|
 |---|---|---|---|
@@ -66,7 +66,7 @@ The local Python workflows need no AI subscription or external marketing account
 
 ## Phase 3 evidence and approval checklist
 
-The current catalogue has one digital product and three services. No price has owner approval on record. Internal Guide and Review fixtures are excluded from the commercial proposal. The following previews are synthetic PDFs for inspection. Only the editable format in the last column is delivered at checkout.
+The current catalogue has one digital product and three services. No price has owner approval on record. Internal Guide and Review fixtures are excluded from the commercial proposal. The following previews are synthetic PDFs for inspection. The demo shop delivers only the editable format in the last column. The separate private API accepts per-order conversion requests for PDF, ZIP and either XLSX for spreadsheets or DOCX for documents. Those require the isolated conversion worker. No bundle or converted file is promised by these listings. Never use the demo shop with private accounts or their database.
 
 |Offer|Proposed price|Example to verify|Delivered file|
 |---|---:|---|---|

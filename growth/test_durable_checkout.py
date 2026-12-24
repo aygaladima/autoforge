@@ -169,6 +169,20 @@ class DurableCheckout(unittest.TestCase):
                                                    minor_units=600, receipts=1, delivered=1)])
         self.assertIn(dict(action="enquiry", offer="billing-v1", count=1), stats["events"])
 
+    def test_unmatched_source_invalidates_conversion(self):
+        from growth.monitor import report
+        token = self.review("billing-v1", "type", "Invoice")
+        self.request("/confirm", 303, dict(token=token))
+        db = self.shop.store.db
+        with db:
+            db.execute("UPDATE activity SET detail='calculator' WHERE category='shop-source'")
+        self.assertIsNone(report(db)["checkout_to_linked_receipt"])
+        with db:
+            db.execute("UPDATE payments SET amount=amount+1")
+        stats = report(db)
+        self.assertEqual(stats["receipts"], [])
+        self.assertEqual(stats["simulation_orders"][0]["count"], 1)
+
     def test_referral_is_rechecked_before_confirmation(self):
         import os
         import sqlite3

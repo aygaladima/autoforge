@@ -17,7 +17,7 @@ COPY = {
                  "Review a synthetic print project with an objective, scope, acceptance criteria "
                  "and deadline. Choose a sample timeline."),
     "billing-v1": ("fodt", "Prepare a single-item quotation or invoice.",
-                   "The example calculates a total for 12 prints at USD 12.75 each. "
+                   "The sample shows USD 153.00 for 12 prints at USD 12.75 each. Recalculate manually after edits. "
                    "Taxes, discounts and fees are excluded. No document is sent."),
 }
 
@@ -137,7 +137,7 @@ class Listings:
         <h2>{escape(offer['title'])}</h2><dl class="receipt">{choice}
         <dt>Format</dt><dd>.{COPY[key][0]}</dd><dt>Simulated total</dt><dd>{price(offer)}</dd></dl>
         <p>No charge or external payment. One download in this browser session.
-        Check the file type and any sample choices before confirming.</p>
+        Check the file type and any sample choices before confirming. Save the file before editing. If the connection drops, check <a href="/order">My order</a> before trying again.</p>
         {form('/confirm', token, '', 'Place demo order')}
         <p><a href="/offers/{key}">Change selection</a> · <a href="/terms">Demo terms</a></p>""")
 

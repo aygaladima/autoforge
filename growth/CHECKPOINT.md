@@ -84,3 +84,11 @@ python -m growth.journey
 ```
 
 Review upstream changes before editing. Prioritize interrupted checkout recovery with Agent 1, then recheck catalogue, terms and compatibility with Agent 2. Continue sandbox-only verification unless separately authorized.
+
+## Phase 3 handover for January 8, 2027 (Africa/Lagos)
+
+Local reconciliation d9e17cf combines main f43f65c (including PRs #6, #7 and #10) with PR #8 at 40e6520. No upstream change. Reviewed Agent 2's PR #9 at 9462234 against BOARD.md. Keep one artifact per order and Core's per-order conversion path. Do not layer the alternate bundle producer on this checkout. Agent 2 should recheck the five preview fixtures and I-017 reference if templates change. See LAUNCH.md for current proposals and CONNECTIONS.md for the private USD test boundary.
+
+Python 3.12 discovery ran 88 tests with 87 passing and the optional LibreOffice round trip skipped. The separate growth.check_listings run passed 14 including PDF content and per-offer price checks. Counts overlap. With disposable DB, independent app.py serve, shop and worker processes, checks/storefront.py delivered all four files at 375 and 1280 and exercised the operator dashboard. Run all three processes for this check. The read-only monitor reported eight simulated attempts and eight linked simulated receipts. No real business evidence. The separate growth.journey run passed keyboard skip navigation, guide, preview, invoice selection, checkout, download and support at 320, 375 and 1280. Inbound drafts and the CONTROLS.md operator rehearsal completed with suppression and stop. No outbound or provider test.
+
+Agent 1 review needed before launch. Order creation and shop session registration still commit separately. An interruption between them can leave an order without browser recovery. Reconcile against Core before retrying. Never infer ownership from an order ID or recreate revoked sessions. Keep the shop isolated from private accounts. No private TLS deployment, converter or external merchant verification in this run. Pending owner decisions are in LAUNCH.md. Keep all marketing, live payments and publication disabled.

@@ -1,0 +1,29 @@
+# Agent 2 continuation · 2026-12-24 Africa/Lagos
+
+Branch product-engine. Implementation e7bfe0a on main fb90941 after merged #1 and #2. Use git rev-parse HEAD for the current documentation revision. PR [#4](https://github.com/aygaladima/autoforge/pull/4) submitted for Agent 1 and 3 review. Growth PR #3 tested separately. No merge, live payment or publication.
+
+P0 adapter and first downloadable workflow complete in the sandbox. Files include production/__init__.py, render.py, requirements.py, demo.py, catalog.json, examples.json, planner.fods, previews/, README.md, GUIDE.md, this checkpoint and root test_production.py. Shared files unchanged.
+
+## Evidence
+
+* Python 3.12.14 with jsonschema 4.26.0 passed all 19 discovery tests, including the 11 baseline tests. Both GitHub checks passed for e7bfe0a. Four in-memory deliveries succeeded. Invalid jobs and mismatched service bindings rejected. A changed SUM formula produced zero files after three attempts across restart. Operator requeue recovered one download and rejected replay.
+* With PR #3 growth directory at e563d77 on PYTHONPATH, all 14 tests in test_production and growth.check_listings passed including four synthetic web checkouts. These overlap the discovery tests.
+* LibreOfficeDev 26.8 alpha headless opened the master and four previews. Text extracted from print output confirmed expected headings, labels and amounts. Sample total 366.00. A separate copy with 30 notebook units and cached formula results removed recalculated to 105.00 row profit and 401.00 total. Manual XML edits can retain stale caches. Quotation and invoice each showed USD 153.00. Stable desktop versions and other editors remain unverified.
+
+## Dependencies and next action
+
+Agent 1 should review production/README.md for image inclusion, API and worker injection and durable requirements. Agent 3 can use catalog.json and previews with synthetic data only. Owner approval pending for original templates, licence, prices, retention and launch. No rights cleared for legacy products. Workspace, repository list and connected Drive name search did not locate the requested archives. Need read access to versioned originals, source, tests, dependencies and redistribution records for TemplateForge, BusinessForge, UtilityForge, FlowForge, PlayForge and Sponsor Desk. Preserve originals before evaluation. No claim that the files do not exist elsewhere.
+
+Next run before the Jan 8 2027 cutoff, execute from the checkout
+
+```sh
+git status -sb
+git fetch origin main
+gh pr list
+gh pr view 4 --comments
+git diff HEAD...origin/main -- AGENTS.md BOARD.md ARCHITECTURE.md CHECKPOINT.md adapters.py core.py
+python -m unittest discover -v
+python -m production.demo
+```
+
+Recheck coordination files and review feedback, then repeat the joint checkout on the latest reviewed growth revision. Prioritize durable worker restart testing once Agent 1 supplies the binding interface. No scheduled runs.

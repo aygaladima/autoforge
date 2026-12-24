@@ -27,3 +27,13 @@ PR #5 adapter boundary for an isolated exporter after review: pass the validated
 ### Agent 3 storefront
 
 Use the integrated shop command for independent workers. Its checkout passes validated fields and the server's customer identity into Growth.checkout. It never sets Store.production or ticks the queue inline. Review creates no order. Final confirmation consumes the selection token and binds the validated fields to the current session customer. The standalone growth.web demo remains disposable. The API, storefront and worker are a single application with distinct listeners and a private shared volume. See OPERATIONS.md for trust boundaries.
+
+## Phase 4 private storefront
+
+The private TLS edge on 8443 serves the account-based storefront at the root. The schema and file choices are read from the reviewed catalogue through GET /catalogue. Customer access uses a short-lived bearer session in page memory. No customer chooses the account or supplies an authoritative price. The optional Growth static rehearsal is isolated from the default configuration. A separate client-certificate listener on 9443 protects staff controls.
+
+POST /orders binds the account, offer, quoted currency, format and validated requirements. A supplied Idempotency-Key identifies the submission within that account. SQLite commits the request fingerprint, snapshot and order together. Replaying exact inputs after a lost response returns the existing order. A key reused with changed inputs is rejected. The migration adds order_requests and leaves v1 contracts unchanged. Purge replaces the payload fingerprint with an empty tombstone. The adapter accepts only the original USD amounts or separately provisioned kobo prices. A digest compatibility mapping preserves the prior template revision for the price-validator-only change.
+
+The sole worker calls Store.work. An authorized output_format selects Store.commercial, conversion.run and production.exports.package. The same lease, renewed ownership, timeout, quality and first-artifact checks apply to every binary order. There is no second converter or database-wide bundle switch. The Growth demo supplies editable defaults only.
+
+Automatic release is a pull by an authenticated buyer. GET /my-orders computes availability. POST /download/ID repeats the checks and consumes the ready order in a write transaction. GET with an X-Grant preserves manual approval and recovery. The two paths share artifact integrity checks and delivered status. An urgent incident invalidates grants and blocks redemption until review. Restoration clears automatic permissions. Neither release path sends email, stores public file URLs or requires an AI runtime.

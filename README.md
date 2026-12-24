@@ -1,5 +1,7 @@
 # autoforge
 
+For the private customer storefront, owner settings and release gates see [Phase 4 setup](RELEASE.md). The original demo remains local and synthetic.
+
 **Start here for Phase 2** — [Integrated sandbox installation, monitoring and recovery](OPERATIONS.md). The integrated storefront uses port 8090. The operator dashboard uses port 8080. The standalone module demos remain available.
 
 Autonomous digital business and service automation platform

@@ -19,11 +19,11 @@ Check names, references, dates and scope. Confirm the acceptance criteria with y
 
 ## Proposed customer licence
 
-Subject to approval, one purchasing business may edit, print and back up the files for internal use and share completed briefs, quotations and invoices with its clients. Do not resell or redistribute the templates. Keep a private backup. No third-party software or fonts are bundled.
+Subject to approval, one purchasing business may edit, print and back up the files for internal use and share completed briefs, quotations and invoices with its clients. Do not resell or redistribute the templates. Keep a private backup. PDFs may embed font subsets for viewing. No standalone fonts or software are included.
 
 ## Choose your file
 
-The sandbox storefront supplies one editable OpenDocument. If you received a review ZIP, extract it into a new private folder first. The ZIP includes this guide and three versions of the same order.
+The order confirmation specifies either one editable OpenDocument or a ZIP. If you received a review ZIP, extract it into a new private folder first. The ZIP includes this guide and three versions of the same order.
 
 - Planner.fods or Document.fodt is the editable original. Keep this copy unchanged.
 - Planner.xlsx or Document.docx is an editable conversion for compatible Office software. Open one version and use it as your working copy. Edits do not sync between files.

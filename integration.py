@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from growth.listings import combined_growth
-from production import make_production
+from production import make_production, delivery
 from production.requirements import SCHEMAS, decode_requirements
 
 ROOT = Path(__file__).parent
@@ -16,6 +16,7 @@ def application(path):
     from core import Store
     store = Store(path, combined_growth, make_production({}))
     store.integrated = True
+    store.bundle_review = delivery.enabled(store.db)
     return store
 
 

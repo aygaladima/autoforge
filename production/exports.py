@@ -8,7 +8,10 @@ import tempfile
 from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from pypdf import PdfReader
+
 from . import INDEX, make_production
+from .render import STYLES
 
 ROOT = Path(__file__).parent
 
@@ -45,8 +48,18 @@ def office_parts(data):
 
 def check_sheet(parts, source):
     sheet = parts["xl/worksheets/sheet1.xml"]
+    tabs = parts["xl/workbook.xml"].findall(".//{*}sheet")
+    require(len(tabs) == 1 and tabs[0].get("state", "visible") == "visible"
+            and not any(name.startswith("xl/worksheets/") and name != "xl/worksheets/sheet1.xml"
+                        for name in parts), "Unexpected worksheets")
+    require(not any(node.get("hidden") in ("1", "true") for node in sheet.iter()),
+            "Hidden planner content")
+    require({m.get("ref") for m in sheet.findall(".//{*}mergeCell")} ==
+            {f"A{i}:F{i}" for i in (*range(1, 5), *range(14, 23))}, "Changed planner layout")
     strings = ["".join(si.itertext()) for si in parts["xl/sharedStrings.xml"]]
     cells = {c.get("r"): c for c in sheet.findall(".//{*}c")}
+    require(len(cells) == len(sheet.findall(".//{*}c")), "Duplicate cell")
+    populated = {ref for ref, cell in cells.items() if cell.find("{*}v") is not None}
     rows = source.findall(".//{*}table-row")
     formulas = {"E12": "SUM(E6:E11)"}
     total = 0
@@ -73,18 +86,30 @@ def check_sheet(parts, source):
             value = cell.find("{*}p")
             if value is None:
                 continue
-            target = cells[f"{col}{i}"]
+            ref = f"{col}{i}"
+            require(ref in populated, "Missing planner value")
+            populated.remove(ref)
+            target = cells[ref]
             raw = target.findtext("{*}v")
             if target.get("t") == "s":
+                require(0 <= int(raw) < len(strings), "Invalid label index")
                 require(compact(strings[int(raw)]) == compact("".join(value.itertext())),
                         "Changed planner text")
             else:
                 require(isclose(float(raw), float(cell.get(
                     "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}value"))),
                     "Changed numeric cell")
+    require(not populated, "Unexpected planner values")
 
 
 def check_document(parts, source):
+    word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    styles = {style.get(word + "styleId"): style for style in parts["word/styles.xml"]}
+    for name, (size, _, _) in STYLES.items():
+        style = styles.get(name)
+        font = style.find("{*}rPr/{*}sz") if style is not None else None
+        require(font is not None and font.get(word + "val") == str(2 * size),
+                "Changed document typography")
     expected = [(p.get("{urn:oasis:names:tc:opendocument:xmlns:text:1.0}style-name"),
                  compact(p.text)) for p in source.findall(".//{*}body//{*}p")]
     actual = []
@@ -107,9 +132,26 @@ def convert(path, extension):
     return output
 
 
+def check_printed_text(text, expected):
+    """A layout line break can split a long word or replace a space."""
+    remaining = compact(expected)
+    for line in text.splitlines():
+        line = compact(line)
+        if line:
+            require(remaining.startswith(line), "PDF content differs from source")
+            remaining = remaining[len(line):].removeprefix(" ")
+    require(not remaining, "Truncated PDF content")
+
+
 def check_pdf(path, source):
     data = path.read_bytes()
     require(data.startswith(b"%PDF-") and data.rstrip().endswith(b"%%EOF"), "Broken PDF")
+    doc = PdfReader(BytesIO(data), strict=True)
+    require(len(doc.pages) == 1 and not doc.is_encrypted, "Expected one printable page")
+    page = doc.pages[0]
+    require(abs(float(page.cropbox.width) - 595) < 2 and
+            abs(float(page.cropbox.height) - 842) < 2 and not page.rotation,
+            "Expected portrait A4")
     info = subprocess.check_output(["pdfinfo", str(path)], timeout=15, text=True,
                                    env=dict(os.environ, LC_ALL="C"))
     props = dict(line.split(":", 1) for line in info.splitlines() if ":" in line)
@@ -117,7 +159,7 @@ def check_pdf(path, source):
             and not props.get("Author", "").strip(), "Check PDF layout or metadata")
     text = subprocess.check_output(["pdftotext", "-layout", str(path), "-"], timeout=15)
     expected = " ".join("".join(p.itertext()) for p in source.findall(".//{*}body//{*}p"))
-    require(compact(text.decode()) == compact(expected), "PDF content differs from source")
+    check_printed_text(text.decode(), expected)
 
 
 def package(job, order, bindings):

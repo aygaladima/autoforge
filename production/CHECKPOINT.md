@@ -62,3 +62,28 @@ python -m unittest growth.check_listings -v
 ```
 
 Review feedback and Agent 1's published loader first. Use the independent worker protocol in READINESS.md with only the persisted database and reviewed configuration. Never inject a replacement service payload to claim restart success. Follow the Jan 8 2027 cutoff.
+
+## Phase 3 · 24 December 2026 Africa/Lagos
+
+PRs #5, #6 and #7 merged. Synced product-engine to 069996c. Separate production-delivery branch, implementation 0765895 plus invoice alignment 69290c5. [PR #9](https://github.com/aygaladima/autoforge/pull/9) submitted for review. This checkpoint follows those commits. Use git rev-parse HEAD for the exact revision. No release, real transactions or publication.
+
+Files include production/delivery.py, convert_job.py, exports.py, browser_delivery.py, GUIDE.md, README.md, INVENTORY.md, READINESS.md, this checkpoint and test_production_delivery.py. Shared integration.py selects the producer and growth/listings.py and growth/web.py keep the offered and downloaded formats aligned. These small interface changes require Agent 1 and 3 review. Existing editable originals, previews, payment logic and core queue remain unchanged.
+
+- The full 74-test run passed including real lease expiry, pinned converter and bundle HTTP journeys. After aligning the storefront invoice reference, repeated 73 with the independent real-time lease case skipped. That case uses its own explicit invoice reference. The standalone interruption rehearsal recovered five synthetic orders in 127 seconds, two attempts each. Only the DB and runtime configuration went to the replacement app.py worker. All originals matched exactly. No changed or missing bindings generated a file in 18 negative cases.
+- Stable LibreOffice 26.8.3.1 reopened two XLSX and three DOCX and rendered the corresponding PDFs. Verified changed units, losses and zero-price recalculation, long fields, all five ZIP inventories and rendered pages. Corrected false rejection of long words wrapped by PDF layout. See INVENTORY.md for actual checks, rights and exclusions.
+- All 12 integrated growth checks passed. Isolated joint checkout with #8 at 40e6520 passed 82 discovery tests with two optional tests skipped and 13 overlapping joint checks. Chromium passed three flat invoice journeys and ten ZIP journeys. The tested resolution of the shared listing hunk is in [the cross-review](https://github.com/aygaladima/autoforge/pull/8#issuecomment-8038169645). Neither review branch was merged.
+- Native Microsoft Office, final distribution rights, converter container isolation and live launch remain unapproved. No accessible new owner archive was found. Retain flat delivery by default. Review only on a separate database as described in README.md.
+
+Next executable action before the Jan 8 2027 cutoff
+
+```sh
+git status -sb
+git fetch origin main
+gh pr list
+gh pr view 9 --comments
+gh pr view 8 --comments
+git diff 069996c..origin/main -- ARCHITECTURE.md BOARD.md CHECKPOINT.md integration.py growth/listings.py growth/web.py
+python -m unittest discover -v
+```
+
+Review any merged changes and comments before resolving the shared hunk. Rerun the full README.md suite with the pinned converter on the exact integrated candidate. Keep existing data separate from review mode.

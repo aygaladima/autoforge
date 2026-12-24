@@ -1,15 +1,17 @@
-# Phase 4 private release checklist
+# Private release technical guide
 
-This is a pre-production build. Only the synthetic sandbox and the isolated, account-based test deployment are authorized. Use one trusted Linux machine, local disk and a private network. Neither path needs ChatGPT, an AI subscription or a hosted scheduler. Never expose the sandbox listeners on ports 8080 or 8090. Do not connect the two profiles to the same volume.
+Start with [owner setup](OWNER.md). See [current acceptance and commercial gates](ACCEPTANCE.md).
+
+This is a pre-production build. Only the synthetic sandbox and the isolated, account-based test deployment are authorized. Use one trusted Linux amd64 machine, local disk and a private network. Neither path needs ChatGPT, an AI subscription or a hosted scheduler. Never expose the sandbox listeners on ports 8080 or 8090. Do not connect the two profiles to the same volume.
 
 ## Install from a reviewed checkout
 
-Install Docker Engine with Compose v2, Linux seccomp, resource controls and a synchronized clock. Use Python 3.12, Chromium, Playwright, OpenSSL and the root requirements for local verification. Record the Git revision, base image digests, package versions and built image IDs. Keep both images together for rollback. Resolve updates, scan dependencies and pin approved digests before release. OS packages and some transitive dependencies still resolve at build time.
+The locked container build targets Linux amd64 and CPython 3.12. Install Docker Engine with Compose v2, Linux seccomp, resource controls and a synchronized clock. Use Python 3.12, Chromium, Playwright, OpenSSL and the root requirements for local verification. Record the Git revision, base image digests, package versions and built image IDs. Keep both images together for rollback. Resolve updates, scan dependencies and pin approved digests before release. Python wheels are locked by hash for the target platform and the base images are pinned by digest. Debian packages still resolve at build time.
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install -r requirements.txt
+python -m pip install --require-hashes --only-binary=:all: -r requirements-linux-amd64.lock
 python -m unittest discover -v
 python -m unittest growth.check_listings -v
 python checks/customer.py
@@ -34,7 +36,7 @@ The restore check runs two isolated worker containers against a disposable volum
 ```sh
 chmod 644 deploy/nginx.conf
 docker compose -f compose.private.yaml up -d --wait
-docker compose -f compose.private.yaml exec api python access.py owner owner1
+docker compose -f compose.private.yaml exec api python owner.py setup
 docker compose -f compose.private.yaml exec api python access.py customer customer1
 docker compose -f compose.private.yaml ps
 docker compose -f compose.private.yaml exec worker python app.py health
@@ -57,12 +59,12 @@ Use the same access.py command with disable and the login to revoke all its sess
 |Control|Action and effect|
 |---|---|
 |Emergency pause|Owner dashboard or POST /controls with JSON {"name":"paused","value":true}. Stops new orders, claim renewals, publication of results, checkout initialization, approvals and downloads. Verified receipts may still be recorded. Review pending orders before resuming with false.|
-|Operating limits|Owner POST /controls with {"name":"daily_limit","value":25} for an example UTC cap. Set the approved cap before intake. The accepted range is 1 to 1000. No default daily cap.|
+|Operating limits|Owner POST /controls with {"name":"daily_limit","value":25} for an example UTC cap. Set the approved cap before intake. The accepted range is 1 to 1000. Existing instances can have no cap. Guided setup requires a cap.|
 |Payments|Off in private Compose. A separate test overlay requires explicit USD test eligibility. No live switch exists.|
 |Campaigns and publication|No outbound sends, external product publishing or commercial activation in the private profile. These remain release decisions.|
 |Exceptions|Inspect Production jobs, Reconciliation, Provider status and Audit. Correct the underlying problem before Retry. Reopen delivered orders only after recipient checks.|
 |Monitoring|Check service health, queue, claim ownership, disk space, denied logins and support alerts. Worker health is nonzero for stale heartbeat or unresolved job failure. The dashboard shows urgent tickets. Health checks alone do not restart a hung process.|
-|Security and support|Review current tickets, security events and audit records. Operator POST /resolve with a ticket ID after manual review. Immediate priority applies to financial disputes, security and sensitive requests. Other tickets escalate after 24 hours. There is no external alert delivery.|
+|Security and support|Review current tickets, security events and audit records. Operator POST /resolve with a ticket ID after manual review. Immediate priority applies to financial disputes, security and sensitive requests. Other tickets escalate after 24 hours. The staff monitor probe is available. External delivery remains unconfigured.|
 
 The worker polls once per idle second and performs local cleanup of expired sessions, grants and throttles at most once per minute. No external scheduling was created. It claims work for 120 seconds and renews every four seconds during conversion. Jobs remain retryable after process loss. An expired or replaced claimant cannot commit. A first verified result and its metadata are committed together. Recovery reissues access to those bytes without conversion. CPU, file, descriptor and address-space limits apply to child processes. The worker has no Docker network, an ephemeral temporary filesystem and process-group cleanup. Conversion allows local Unix IPC only. The child still shares the worker's filesystem permissions. Accept only trusted templates and validated fields. Do not allow uploads.
 
@@ -120,7 +122,7 @@ No zero-cost public production host was verified. Domain renewal, redundant stor
 - [x] Encrypted Compose recovery drill passed with old credentials disabled, grants revoked and two authorized downloads after recovery.
 - [x] Disposable private Compose with test certificates checked staff certificate enforcement, TOTP, pause, customer isolation, XLSX delivery, grant replay denial and logout.
 - [ ] Verify container CPU, memory and process enforcement on the intended host. This rootless test host lacks full cgroup enforcement. Rehearse full-volume restore and rollback there and verify external alerts.
-- [ ] Review pending integration changes, complete dependency and security review, configure trusted certificates and approve identity, support, retention and recovery procedures.
+- [ ] Review the final merged commit, complete OS image scans and independent security review, configure trusted certificates and approve identity, support, retention and recovery procedures.
 - [ ] Confirm Nigerian merchant eligibility and run authorized provider tests including callbacks and reconciliation. All recorded payment tests use synthetic data.
 - [ ] Obtain separate owner authorization before any public deployment, campaign, catalogue publication or live payment work.
 

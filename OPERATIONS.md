@@ -1,4 +1,6 @@
-# Phase 2 private installation
+# Local synthetic demo only
+
+For authenticated private operation use the [owner guide](OWNER.md). These demo commands are for a separate disposable volume.
 
 This release is a synthetic sandbox for a single trusted machine. No ChatGPT subscription, hosted automation or AI key is needed. Use Linux, Docker with Compose v2, and a private volume on a local filesystem. Do not publish either listener. Never use personal data or live keys here.
 
@@ -46,4 +48,4 @@ Production hosting requires HTTPS, isolated customer identities, individual oper
 
 ## Provider checks
 
-[Paystack's official OpenAPI specification](https://github.com/PaystackOSS/openapi/blob/e12cea91b1c122a147d9af60b44e093348906dc7/dist/paystack.yaml) specifies bearer authentication, GET /transaction/verify/{reference}, VerifyResponse and NGN minor amounts in kobo. The dormant PaystackTest verifier accepts only an existing NGN order with its server-created ID as the reference. It rejects redirects, live domains, mismatches and non-success results. Tests inject a synthetic transport. No Paystack endpoint is exposed. The catalogue is USD only. Agree NGN pricing, merchant eligibility, account configuration and test checkout initialization before end-to-end verification. No currency conversion is implied. Stripe test fixtures remain supported. Neither provider was contacted for payment processing.
+The local demo supports Stripe test fixtures only. The private account profile separately supports optional Paystack test initialization and server-side verification for USD and explicitly approved NGN pricing. See [payment controls](RELEASE.md#payments-and-nigerian-merchant-checks). No provider transaction is implied by a fixture test.

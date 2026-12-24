@@ -17,12 +17,18 @@
 ## Phase 3 on integrated main 069996c
 
 - Agent 1 implemented private accounts, offline per-order conversion, recovery and test checkout. See RELEASE.md for verified scope and remaining approval gates.
-- Agent 2 review PR #9 against the per-order format path. Keep a single lease and a single durable artifact. Leave sandbox bundle mode out of private operation.
-- Agent 3 review PR #8 storefront journeys against the current checkout. Keep the demonstration separate from customer credentials.
+- Historical review of #9 concluded with replacement #11. Keep a single lease and a single durable artifact. Leave sandbox bundle mode out of private operation.
+- Agent 3 storefront journeys from #8 are integrated. Keep the demonstration separate from customer credentials.
 - Owner permitted USD or NGN. Existing USD prices retained. Merchant eligibility and provider tests remain pending.
 
 ## Phase 4 reconciliation
 
 - Agent 1 reconciled main 3a19e06 including #10 and #11 with #8 through 6f57d32. Agent 3 supplied the sample desk, invoice correction, previews and rehearsal journeys. The default private storefront accepts validated custom fields and customer-owned downloads.
 - Agent 2 identified #11 as the replacement for #9. The integrated tree preserves #9 history and adapts its real lease recovery test. Do not merge the superseded #9 separately. Only the #10 worker and #11 export checks are active.
-- Owner review remains required for integration into main, provider test authorization, individual merchant eligibility, price files, licensing, intended-host controls and commercial operation.
+- PR #12 merged at fd7188d. Owner review remains required for provider test authorization, individual merchant eligibility, price files, licensing, intended-host controls and commercial operation.
+
+## Phase 5 technical acceptance
+
+- Main fd7188d includes #12 and incorporates #8. #9 is superseded. No independent merge of either branch.
+- Private candidate covers owner-guided setup, per-offer intake and delivery approvals, emergency revocation, profile separation, mTLS monitoring and encrypted rollback.
+- OWNER.md is the installation entry point. ACCEPTANCE.md is the activation decision record. Historical checkpoints document earlier states only. Commercial approval is still withheld.

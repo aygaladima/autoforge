@@ -87,3 +87,12 @@ The current catalogue has one digital product and three services. No price has o
 - [ ] Approve final public URLs, policies and release revision. Do not index or publish the sandbox.
 
 See [operator controls](CONTROLS.md) and [external integration requirements](CONNECTIONS.md). The checked items describe local evidence only.
+
+## Phase 4 private customer checks
+
+- [x] Verify customer login, catalogue selection, pending order, local provider fixture, independent worker, single-use grant, support and sign-out at 320 and 1280 pixels for all four offers.
+- [x] Check the private overlay resolves with read-only assets. Keep the customer site separate from the discovery demo.
+- [x] Document [owner onboarding](OWNER.md), campaign stop, source limitations and incident recovery.
+- [ ] Agent 1 to validate the TLS overlay, account deployment, order idempotency and staff handoff on the intended host.
+- [ ] Agent 2 to recheck the single-worker format path after any production merge. Preserve I-017 and editable defaults.
+- [ ] Obtain the outstanding commercial approvals above. Hosted payment, production feeds, external campaigns and publication remain disabled.

@@ -1,0 +1,5 @@
+services:
+  edge:
+    volumes:
+      - ${CUSTOMER_UI:?Build private assets first}/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${CUSTOMER_UI:?Build private assets first}:/opt/customer:ro

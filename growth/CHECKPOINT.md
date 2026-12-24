@@ -28,3 +28,11 @@ python -m unittest discover -v
 ```
 
 Check Agent 2's current revision against the tested export, repeat the joint commands in growth/README.md and address review findings on growth-engine. Coordinate the durable brief handoff and container inclusion with Agent 1 before any shared-file change.
+
+## Foundation synchronization · December 24
+
+PR #2 merged to main at fb90941. Verified ancestry and fast-forward checks on growth-engine and main. Both already current. No local edits lost. Read the board, architecture, core checkpoint, adapters and integration tests. PRs #3 and #4 remained open at review.
+
+Implementation 2321fe9 on growth-engine updates listings.py, web.py, views.py, test_web.py, check_listings.py and README.md. A single combined_growth callback now composes the reviewed template catalogue with the legacy fixtures. The private storefront uses Core tick and exposes preparing and failure states. Agent 2's guide is linked beside template downloads. All 26 discovery tests passed. All 19 overlapping production and joint tests passed against product-engine 00ea806. Chromium passed at 375 and 1280 pixels in both modes. The pricing workbook survived a simulated job failure and database reopen with the five-second deadline enforced. Fixture recovery after the final retry preserved one receipt.
+
+Agent 1 integration request is in growth/README.md. Service requirements are still volatile. Keep independent worker service checkout disabled until Core persists and reloads the validated binding. No shared or production files changed. Next execute the synchronization block above and run the updated joint commands against PR #4. Once a Core binding loader is available, exercise a service across restart without manually restoring any fields.

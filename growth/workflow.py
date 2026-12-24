@@ -91,7 +91,7 @@ def inbound():
 
 def discovery_paths():
     from growth.listings import COPY
-    return ["/", "/products", "/services", "/product", "/service", "/tools", "/faq",
+    return ["/", "/products", "/services", "/product", "/service", "/tools", "/tools/price", "/faq",
             "/learn", *GUIDES, *("/offers/" + key for key in COPY)]
 
 

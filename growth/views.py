@@ -88,7 +88,7 @@ def render(path, token, order, *, integrated=False):
         elif status == "exception":
             content += "<p>File preparation failed. Contact the local operator with your reference.</p>"
         elif status == "delivered":
-            content += "<p>Your one-time download has been used.</p>"
+            content += '<p>Your one-time download has been used. If it was interrupted, choose Download failure in Support.</p>'
         return page("My order", content + '<p><a href="/support">Get support →</a></p>')
     if path == "/service":
         return page("Review", f"""<h1>Review</h1><p>{price(SAMPLES['service'])} · Sample price.
@@ -105,9 +105,10 @@ def render(path, token, order, *, integrated=False):
             f"<h2>{topic}</h2><p>{answer}</p>" for topic, answer in ANSWERS.items()))
     if path == "/tools":
         return page("Break-even calculator", """<h1>Break-even calculator</h1>
+        <p><a href="/tools/price">Calculate a price from your target margin →</a></p>
         <p>Divide fixed costs by the contribution per sale, then round up. Subtract per-sale fees
         and delivery costs from your price before entering the contribution. Use the same currency throughout.</p>""" +
-                    form(path, token, "".join(f'<label>{label}<input name="{key}" type="number" min="1" max="99999999" required></label>'
+                    form(path, token, "".join(f'<label>{label}<input name="{key}" type="number" inputmode="numeric" min="1" max="99999999" required></label>'
                         for key, label in [("cost", "Fixed costs in minor units"), ("margin", "Contribution in minor units")]), "Calculate"))
     policies = {
         "/privacy": ("Privacy", "A temporary cookie links this browser to its demo order. Choices, events and orders stay in memory until shutdown. Optional demo preferences can be withdrawn at any time. No contact details or external analytics. The operator sees local review topics and aggregate totals at shutdown."),

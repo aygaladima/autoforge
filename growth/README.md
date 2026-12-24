@@ -1,6 +1,6 @@
 # Growth sandbox
 
-Run from the repository root with the foundation dependencies. Run `python -m unittest discover -v` before integration. Single trusted operator, single process, synthetic fixtures only.
+Run from the repository root with the foundation dependencies. Run `python -m unittest discover -v` before integration. Single trusted operator and synthetic fixtures only. Use [OPERATIONS.md](../OPERATIONS.md) for integrated API, shop and worker processes. The standalone CLI below is disposable. See [Phase 3 controls](CONTROLS.md) for the operator commands.
 
 ## Agent 1 interface
 
@@ -26,7 +26,7 @@ For optional browser validation install Playwright with Chromium in a developmen
 
 ### Joint check with Agent 2
 
-Use `from growth import growth` and `Store(path, growth=growth)` in Agent 1's integration tests. The callback accepts the read-only mocks and returns independent lists, retaining p1. Agent 1 owns any selection in app.py, worker configuration and Dockerfile. The current image does not copy growth. Both product and service use Core simulate. The Review brief is linked locally, without changing the sample text produced by Core.
+Use `from growth import growth` and `Store(path, growth=growth)` in Agent 1's integration tests. The callback accepts the read-only mocks and returns independent lists, retaining p1. Agent 1 owns any selection in app.py, worker configuration and Dockerfile. The integrated image includes growth and production. Both product and service use Core simulate. The Review brief is linked locally, without changing the sample text produced by Core.
 
 PRs #3 and #4 are merged. Standard discovery includes the combined checks. Run this subset for integration review. The explicit production-demo flag is retained for existing scripts. It exercises synthetic templates only.
 
@@ -36,7 +36,7 @@ python -m growth.browser --production-demo
 python -m growth.web --production-demo
 ```
 
-Agent 2 supplies catalog, examples, validate and make_production. Fixed choices modify a copy of synthetic fields before checkout. Bind each brief to the Core order, synthetic customer and typed offer before running the in-process worker. The private server serializes requests. Never share this volatile binding approach with an independent worker. Agent 1 must persist validated requirements atomically for a durable deployment. New catalogue IDs require a copy and format review. Restore the reviewed production package if template assets are missing.
+Agent 2 supplies catalog, examples, validate and make_production. Fixed choices modify a copy of synthetic fields before checkout. Bind each brief to the Core order, synthetic customer and typed offer before running the in-process worker. The private server serializes requests. Never share this volatile binding approach with an independent worker. The integrated deployment uses Core’s persistent snapshot instead. New catalogue IDs require a copy and format review. Restore the reviewed production package if template assets are missing.
 
 ### Controls and recovery
 
@@ -45,21 +45,13 @@ Agent 2 supplies catalog, examples, validate and make_production. Fixed choices 
 * Form actions require a rotating session token, bounded fields and allowed choices. Caps are 100 sessions per run and 200 requests per session. Reload forms after a stale token. For checkout errors inspect My order before retrying. Core attempts production at most three times in this demo. Escalate failed jobs and interrupted downloads to the operator. Restart for a new synthetic run. Download grants are consumed even if a transfer disconnects. Use a private machine with no unrelated local apps sharing cookies.
 * Support answers are limited to fixture facts in support.py. Fixed escalation choices enter the local operator queue. Review that queue at shutdown. There is no persistent ticket delivery or automatic financial or legal response. Agent 1 and the owner must approve customer-facing copy and privacy, retention and refund policies before any launch.
 
-## PR #2 integration and worker recovery
+## Integrated worker and recovery
 
-Agent 1 can use this single callback in the API and worker when both reviewed packages are installed. It preserves the two legacy fixtures and draft campaign and adds the four reviewed offers once. Avoid combining it with another catalogue. The example below is suitable for product jobs. Do not enable unbound custom service checkout on this pair.
+Use the same absolute DB path and reviewed code in each private process as described in [OPERATIONS.md](../OPERATIONS.md). The app.py shop entry point uses integration.application with combined_growth. Core commits the validated requirements with the order at final confirmation. The separate worker claims the job and reloads the binding without any request fields being supplied again. Never call the standalone worker or attach a custom producer in this path.
 
-```python
-from core import Store
-from growth.listings import combined_growth
-from production import production
+The shop checks the hash of its random session ID against the order customer before showing status or issuing a download. The 30-minute browser session and one-time grant are separate controls. A revoked, expired or mismatched session cannot recover the order. An interrupted transfer requires operator verification. The session-to-order mapping commits after order creation. If a crash occurs between these transactions, check Core before recreating the order. This gap requires an Agent 1 recovery decision.
 
-store = Store(":memory:", growth=combined_growth, production=production)
-```
-
-For service orders in the isolated storefront, Agent 2's validate checks synthetic choices. Its make_production binds the fields before the single-threaded server calls Store.tick(). The server polls queued work in service_actions while running. Only Core decides retry eligibility after 5 and 10 seconds. Refresh My order to see progress. After three failures, inspect the private operator state and correct the cause before Store.requeue. The integrated tests verify the retry deadline across database reopening for pricing-v1 and the exception and operator recovery path for a fixture. This does not persist the in-memory server.
-
-For separate processes, Agent 1 should commit the immutable validated requirements and template revision with the order before any job can run. Load by trusted order ID, customer ID and offer ID on each attempt. Fail closed if absent. Keep this in Core. The current simulation creates the queued job before the local mapping is attached, which is only safe because the private process serializes both steps. The joint tests in growth/check_listings.py use the exported production package, including GUIDE.md served as plain text beside template downloads. Include both packages and the guide in a reviewed image.
+Use `python -m growth.journey` with Playwright and Chromium for an isolated discovery, preview, service, checkout, independent worker, download and escalation check. `python -m unittest growth.test_durable_checkout -v` exercises worker exits and fresh processes using a shortened first lease clock. The server and worker use disposable test databases.
 
 ## Phase 2 workflow guide
 

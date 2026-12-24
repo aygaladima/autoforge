@@ -149,3 +149,48 @@ class DurableCheckout(unittest.TestCase):
                     self.open_shop()
                 self.assertNotIn(oid.encode(), self.request("/order"))
                 self.request("/download", 400, dict(token=self.token("/checkout")))
+
+    def test_discover_through_support(self):
+        from growth.monitor import report
+        self.assertIn(b"/learn/quotation-or-invoice", self.request("/learn"))
+        self.assertIn(b"billing-v1?from=guide", self.request("/learn/quotation-or-invoice"))
+        token = self.review("billing-v1", "type", "Invoice")
+        self.request("/confirm", 303, dict(token=token))
+        self.assertEqual(report(self.shop.store.db)["linked_receipts"], 1)
+        subprocess.run([sys.executable, "-c", RESUME, str(self.path)], check=True, timeout=30)
+        data = self.request("/download", data=dict(token=self.token("/order")))
+        self.assertIn(b"I-017", data)
+        self.request("/support", data=dict(token=self.token("/support"), topic="Download failure"))
+        self.shop.server_close()
+        self.open_shop()
+        stats = report(self.shop.store.db)
+        self.assertEqual(stats["checkout_to_linked_receipt"], 1)
+        self.assertEqual(stats["receipts"], [dict(offer="billing-v1", source="guide", currency="USD",
+                                                   minor_units=600, receipts=1, delivered=1)])
+        self.assertIn(dict(action="enquiry", offer="billing-v1", count=1), stats["events"])
+
+    def test_referral_is_rechecked_before_confirmation(self):
+        import os
+        import sqlite3
+        from growth.monitor import report
+        from growth.outreach import run
+
+        path = self.path.with_name("campaigns.sqlite")
+        db = sqlite3.connect(path)
+        self.addCleanup(db.close)
+        run(db, "init")
+        run(db, "start")
+        with patch.dict(os.environ, GROWTH_REGISTER=str(path)):
+            for paused, source in [(True, "direct"), (False, "referral")]:
+                self.cookie = ""
+                run(db, "approve", campaign="pricing-v1")
+                route = "/offers/pricing-v1"
+                token = self.token(route + "?ref=demo-studio")
+                self.assertEqual(self.shop.growth.events[-1]["source"], "referral")
+                body = self.request(route, data=dict(token=token))
+                if paused:
+                    run(db, "pause", campaign="pricing-v1")
+                token = re.search(rb'name="token" value="([a-f0-9]+)"', body)[1].decode()
+                self.request("/confirm", 303, dict(token=token))
+                self.assertEqual(self.shop.growth.events[-1]["source"], source)
+        self.assertEqual(report(self.shop.store.db)["linked_receipts"], 2)

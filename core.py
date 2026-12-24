@@ -1,4 +1,5 @@
 """Single-host AutoForge sandbox. Only trusted local code calls this API."""
+import adapters
 import hashlib
 import hmac
 import json
@@ -28,13 +29,16 @@ def mock_produce(job):
 
 
 class Store:
-    def __init__(self, path):
+    def __init__(self, path, growth=adapters.catalog, production=adapters.produce):
+        self.offers = adapters.validate_catalog(growth(SAMPLES), SCHEMAS)
+        self.production = production
         self.db = sqlite3.connect(path)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
-        if self.db.execute("PRAGMA user_version").fetchone()[0] == 0:
-            self.db.executescript("""
-            BEGIN IMMEDIATE;
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            if self.db.execute("PRAGMA user_version").fetchone()[0] == 0:
+                for statement in """
             CREATE TABLE orders(id TEXT PRIMARY KEY, customer_id TEXT, kind TEXT,
               offer_id TEXT, amount INTEGER, currency TEXT, status TEXT);
             CREATE TABLE payments(id TEXT PRIMARY KEY, order_id TEXT UNIQUE REFERENCES orders,
@@ -46,19 +50,24 @@ class Store:
             CREATE TABLE audit(id TEXT PRIMARY KEY, order_id TEXT REFERENCES orders,
               action TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
             PRAGMA user_version=1;
-            COMMIT;
-            """)
-        if self.db.execute("PRAGMA user_version").fetchone()[0] != 1:
+                """.split(";"):
+                    if statement.strip():
+                        self.db.execute(statement)
+            if self.db.execute("PRAGMA user_version").fetchone()[0] == 1:
+                self.db.execute("ALTER TABLE jobs ADD COLUMN due INTEGER NOT NULL DEFAULT 0")
+                self.db.execute("CREATE TABLE heartbeat(id INTEGER PRIMARY KEY, seen INTEGER)")
+                self.db.execute("PRAGMA user_version=2")
+        if self.db.execute("PRAGMA user_version").fetchone()[0] != 2:
             raise RuntimeError("Unsupported database version")
 
     def log(self, oid, action):
         self.db.execute("INSERT INTO audit(id,order_id,action) VALUES(?,?,?)",
                         (uid(), oid, action))
 
-    def create(self, customer):
+    def create(self, customer, kind="product", offer_id="p1"):
         SCHEMAS["customer"].validate(customer)
-        offer = SAMPLES["product"]
-        order = dict(id=uid(), customer_id=customer["id"], kind="product",
+        offer = self.offers[kind, offer_id]
+        order = dict(id=uid(), customer_id=customer["id"], kind=kind,
                      offer_id=offer["id"], amount=offer["amount"],
                      currency=offer["currency"], status="pending")
         SCHEMAS["order"].validate(order)
@@ -70,7 +79,9 @@ class Store:
     def webhook(self, raw, signature, key):
         if len(key) < 32 or not hmac.compare_digest(hmac.digest(key, raw, "sha256").hex(), signature):
             raise PermissionError("Invalid provider signature")
-        event = json.loads(raw)
+        return self.record_verified(json.loads(raw))
+
+    def record_verified(self, event):
         SCHEMAS["payment"].validate(event)
         oid = event["order_id"]
         with self.db:
@@ -86,24 +97,33 @@ class Store:
                 raise ValueError("Payment mismatch or already paid")
             self.db.execute("""INSERT INTO payments VALUES
                 (:id,:order_id,:amount,:currency,:status)""", event)
-            self.db.execute("INSERT INTO jobs VALUES(?,?,'queued',0)", (uid(), oid))
+            self.db.execute("INSERT INTO jobs(id,order_id,status,attempts) VALUES(?,?,'queued',0)", (uid(), oid))
             self.log(oid, "payment_verified")
             return True
 
-    def work(self, produce=mock_produce):
+    def work(self, produce=None, *, backoff=0):
         # Only bounded local mock work inside this transaction. A crash rolls it back.
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
-            row = self.db.execute("SELECT * FROM jobs WHERE status='queued' ORDER BY rowid LIMIT 1").fetchone()
+            row = self.db.execute("SELECT id,order_id,status,attempts FROM jobs WHERE status='queued' AND due<=? ORDER BY due,rowid LIMIT 1", (int(time.time()),)).fetchone()
             if not row:
                 return False
             job = dict(row, status="running", attempts=row["attempts"] + 1)
             SCHEMAS["production_job"].validate(job)
             oid = job["order_id"]
             try:
-                data = produce(job.copy())
-                if data != mock_produce(job):
-                    raise ValueError("Unexpected demo artifact")
+                order = dict(self.db.execute("SELECT * FROM orders WHERE id=?", (oid,)).fetchone())
+                if produce is not None:
+                    result = adapters.produce(job, order)[0], produce(job.copy())
+                    if result[1] != mock_produce(job):
+                        raise ValueError("Unexpected demo artifact")
+                else:
+                    result = self.production(job.copy(), order.copy())
+                    if self.production is adapters.produce and result != adapters.produce(job, order):
+                        raise ValueError("Unexpected demo artifact")
+                record, data = adapters.validate_output(result, job, order, SCHEMAS["deliverable"])
+                self.db.execute("INSERT INTO files VALUES(?,?,'passed',?,NULL,NULL)",
+                                (record["id"], job["id"], data))
             except Exception:
                 failed = job["attempts"] >= 3
                 state = "failed" if failed else "queued"
@@ -111,13 +131,12 @@ class Store:
                     self.db.execute("UPDATE orders SET status='exception' WHERE id=?", (oid,))
                 self.log(oid, "review_required" if failed else "retry")
             else:
-                self.db.execute("INSERT INTO files VALUES(?,?,'passed',?,NULL,NULL)",
-                                (uid(), job["id"], data))
                 self.db.execute("UPDATE orders SET status='ready' WHERE id=?", (oid,))
                 state = "complete"
                 self.log(oid, "quality_passed")
-            self.db.execute("UPDATE jobs SET attempts=?,status=? WHERE id=?",
-                            (job["attempts"], state, job["id"]))
+            due = int(time.time()) + backoff * 2 ** (job["attempts"] - 1) if state == "queued" else 0
+            self.db.execute("UPDATE jobs SET attempts=?,status=?,due=? WHERE id=?",
+                            (job["attempts"], state, due, job["id"]))
             return True
 
     def requeue(self, oid):
@@ -150,15 +169,26 @@ class Store:
             self.log(oid, "delivered")
             return row[0]
 
+    def tick(self):
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO heartbeat VALUES(1,?)", (int(time.time()),))
+        return self.work(backoff=5)
+
+    def health(self):
+        seen = self.db.execute("SELECT seen FROM heartbeat").fetchone()
+        return dict(worker=bool(seen and 0 <= time.time() - seen[0] < 15),
+                    queue=self.db.execute("SELECT count(*) FROM jobs WHERE status='queued'").fetchone()[0],
+                    failed=self.db.execute("SELECT count(*) FROM jobs WHERE status='failed'").fetchone()[0])
+
     def dashboard(self):
-        return [dict(row) for row in self.db.execute("""SELECT orders.id,orders.status,
+        return [dict(row) for row in self.db.execute("""SELECT orders.id,orders.status,orders.kind,orders.offer_id,
             payments.amount AS verified_minor_units,payments.currency,jobs.attempts
             FROM orders LEFT JOIN payments ON payments.order_id=orders.id
             LEFT JOIN jobs ON jobs.order_id=orders.id ORDER BY orders.rowid DESC""")]
 
 
-def simulate(store, key):
-    order = store.create(SAMPLES["customer"])
-    raw = json.dumps(dict(SAMPLES["payment"], id=uid(), order_id=order["id"])).encode()
+def simulate(store, key, kind="product", offer_id="p1"):
+    order = store.create(SAMPLES["customer"], kind, offer_id)
+    raw = json.dumps(dict(SAMPLES["payment"], id=uid(), amount=order["amount"], currency=order["currency"], order_id=order["id"])).encode()
     store.webhook(raw, hmac.digest(key, raw, "sha256").hex(), key)
     return order["id"]

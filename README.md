@@ -45,6 +45,30 @@ Invalid credentials or grants return 403. Bad events or invalid transitions retu
 
 Stop both processes. Copy sandbox.db (or the DB path override) into private storage with restricted permissions. Preserve the current file separately before restoring. Check the restored copy with Python sqlite3 PRAGMA integrity_check and PRAGMA foreign_key_check. Require ok and no foreign key errors. Revoke restored tokens by setting files.token_hash to NULL and committing. Reconcile any activity since backup before restarting the server and worker. Rotate both secrets on compromise.
 
-This single-operator loopback sandbox has no TLS or real provider connection. Never expose it publicly. Only the synthetic product is implemented. Service production, growth adapters, real provider reconciliation and multi-user administration remain outside this demo.
+This local sandbox has no TLS or real provider connection. Never expose it publicly. Synthetic product and service examples are available. Real production, provider reconciliation and per-user accounts remain outside this demo.
 
 On hosts with a private certificate authority, supply the trusted CA bundle at build time using `docker build --secret id=ca,src=/etc/ssl/certs/ca-certificates.crt -t autoforge-demo .`. The bundle is mounted only during dependency installation.
+
+## Dashboard and independent deployment
+
+Use the local server above and open http://127.0.0.1:8080/admin. Optionally set VIEWER before launching the server for read-only access. Enter ADMIN or VIEWER in the local form. Tokens stay in page memory. Sign out after use and rotate credentials by restarting with fresh values. Only use synthetic data and a private browser. GET /overview returns role, order list, offers and health. POST /simulate accepts optional X-Kind and X-Offer headers, defaulting to product and p1.
+
+For two local containers, first stop any host processes on port 8080. Use distinct random secrets in the current shell. Never commit them or share Compose inspection output.
+
+```sh
+export ADMIN="$(openssl rand -hex 32)"
+export PROVIDER="$(openssl rand -hex 32)"
+export VIEWER="$(openssl rand -hex 32)"
+docker build -t autoforge-sandbox:local .
+docker compose up -d --wait
+docker compose ps
+docker compose exec worker python app.py health
+```
+
+Compose publishes the API only on host loopback. The worker has no network. Both share /data/state.db in a named volume. Use docker compose down to stop while preserving state. Before upgrading, stop both processes and back up the volume. Schema v2 adds retry times and worker heartbeat automatically. To roll back, restore the pre-upgrade backup and prior code together.
+
+Retries occur after 5 and 10 seconds. On the third failure, review the audit and resolve the cause before choosing Retry. Worker health exits nonzero on a missing or stale heartbeat (15 seconds) or unresolved failures. Inspect docker compose logs and restart a stalled worker with docker compose restart worker. Health checks do not restart unhealthy processes by themselves. Run python checks/browser.py with Playwright and Chromium installed and port 8080 free for an optional isolated UI test.
+
+## Optional Stripe test webhook
+
+The native server enables POST /stripe-test only when STRIPE_TEST_SECRET contains a dedicated test endpoint signing secret. Keep this disabled for live credentials. Use a local Stripe test forwarder only in an authorized test account. Create a pending order via POST /orders and associate its id with metadata.order_id on a test PaymentIntent for the matching amount and currency. The handler verifies the raw body and Stripe-Signature within 300 seconds, requires test flags on both objects, accepts payment_intent.succeeded only and deduplicates by PaymentIntent ID. Keep clocks synchronized. Reconcile mismatches against test records before retrying. This is fixture-tested inbound processing only. No hosted checkout, provider API lookup, refunds, public ingress or live processing is configured.

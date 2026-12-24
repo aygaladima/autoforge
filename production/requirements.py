@@ -1,5 +1,7 @@
 """Module-local service payloads. Never add fields to a v1 order."""
 from datetime import date
+import json
+
 from jsonschema import Draft202012Validator, FormatChecker
 
 
@@ -33,9 +35,28 @@ VALIDATORS = {k: Draft202012Validator(v, format_checker=FormatChecker())
 
 
 def validate(offer, data):
-    if not VALIDATORS[offer].is_valid(data):
+    if offer not in VALIDATORS or not VALIDATORS[offer].is_valid(data):
         raise ValueError("Invalid service requirements")
     if offer == "billing-v1":
         if (type(data["quantity"]) is not int or type(data["unit_minor"]) is not int
                 or date.fromisoformat(data["until"]) < date.fromisoformat(data["issued"])):
             raise ValueError("Check billing dates and integer amounts")
+
+
+def _unique_object(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate field")
+    return fields
+
+
+def decode_requirements(offer, raw):
+    """Decode one bounded service request before binding it to a trusted order."""
+    if type(raw) is not bytes or not 0 < len(raw) <= 4096:
+        raise ValueError("Expected 1 to 4096 bytes")
+    try:
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+        validate(offer, data)
+    except (ValueError, RecursionError):
+        raise ValueError("Invalid service request") from None
+    return data

@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,7 +8,7 @@ from xml.etree import ElementTree as ET
 from core import Store, SAMPLES, SCHEMAS, simulate
 from production import INDEX, catalog, make_production, production, render
 from production.demo import EXAMPLES, demo
-from production.requirements import validate
+from production.requirements import decode_requirements, validate
 
 KEY = b"t" * 32
 JOB = dict(SAMPLES["production_job"], order_id="DEMO")
@@ -139,3 +140,55 @@ class Production(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 store.download(oid, token)
             self.assertEqual(store.db.execute("SELECT count(*) FROM files").fetchone()[0], 1)
+
+    def test_intake_boundaries(self):
+        for offer, fields in EXAMPLES.items():
+            raw = json.dumps(fields).encode().ljust(4096)
+            self.assertEqual(decode_requirements(offer, raw), fields)
+            # The duplicate key decodes to business even though its spelling differs.
+            duplicate = br'{"busin\u0065ss":"Other",' + raw[1:].rstrip()
+            for invalid in (duplicate, raw + b" ", b"", b"\xff", b"[]", b"null",
+                            raw.decode(), b"[" * 1500 + b"]" * 1500):
+                with self.assertRaises(ValueError):
+                    decode_requirements(offer, invalid)
+        with self.assertRaises(ValueError):
+            decode_requirements("pricing-v1", b"{}")
+
+    @patch("core.time.time")
+    def test_service_retry_across_worker_restart(self, clock):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = tmp.name + "/worker.db"
+        api = Store(path, growth=catalog, production=production)
+        self.addCleanup(api.db.close)
+        offer = "billing-v1"
+        clock.return_value = 100
+        oid = simulate(api, KEY, "service", offer)
+        first = Store(path, growth=catalog, production=production)
+        try:
+            self.assertTrue(first.tick())  # No requirements supplied.
+            self.assertEqual(api.health(), dict(worker=True, queue=1, failed=0))
+            self.assertEqual(api.dashboard()[0]["attempts"], 1)
+            with self.assertRaises(ValueError):
+                api.approve(oid)
+        finally:
+            first.db.close()
+
+        # Emulate core restoring a previously validated order snapshot.
+        raw = json.dumps(EXAMPLES[offer]).encode()
+        fields = decode_requirements(offer, raw)
+        binding = {(oid, SAMPLES["customer"]["id"], offer): fields}
+        worker = Store(path, growth=catalog, production=make_production(binding))
+        self.addCleanup(worker.db.close)
+        clock.return_value = 104
+        self.assertFalse(worker.tick())
+        clock.return_value = 105
+        self.assertTrue(worker.tick())
+        self.assertFalse(worker.tick())
+        self.assertEqual(api.health(), dict(worker=True, queue=0, failed=0))
+        row = api.dashboard()[0]
+        self.assertEqual((row["status"], row["attempts"]), ("ready", 2))
+        token = api.approve(oid)
+        self.assertEqual(api.download(oid, token), render.document(render.paragraphs(oid, fields)))
+        with self.assertRaises(PermissionError):
+            api.download(oid, token)

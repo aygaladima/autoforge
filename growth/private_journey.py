@@ -114,7 +114,10 @@ def run(folder):
         for key, _, _ in CASES:
             access.enroll(store.db, key + str(width), "customer", password)
 
-    class Edge(handler(store, secrets.token_hex(32), secrets.token_hex(32), restricted=True, paystack=secret)):
+    with patch.dict(os.environ, PAYSTACK_USD_TEST="confirmed"):
+        base = handler(store, secrets.token_hex(32), secrets.token_hex(32), restricted=True, paystack=secret)
+
+    class Edge(base):
         def do_GET(self):
             files = {"/store": ("html", "text/html"), "/store.js": ("js", "application/javascript"),
                      "/store.css": ("css", "text/css")}

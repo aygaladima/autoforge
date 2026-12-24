@@ -8,3 +8,4 @@
 !storage.sql
 **/__pycache__
 !checks/exports.py
+!deploy/nginx.conf

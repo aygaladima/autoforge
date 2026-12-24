@@ -75,7 +75,7 @@ class Growth:
     def record(self, event_id, action, kind, offer_id, source="direct", campaign=None):
         self.offer(kind, offer_id)
         if (action not in ("visit", "view", "enquiry", "checkout", "feedback", "preview")
-                or source not in ("direct", "calculator", "campaign", "referral")
+                or source not in ("direct", "calculator", "campaign", "referral", "guide")
                 or not isinstance(event_id, str) or not 1 <= len(event_id) <= 128
                 or not event_id.isprintable() or not event_id.strip()
                 or (source == "campaign") != (campaign is not None)):
@@ -124,14 +124,20 @@ class Growth:
         for event in self._events.values():
             key = event["kind"], event["offer_id"], event["campaign"]
             groups.setdefault(key, Counter())[event["action"]] += 1
+        outcomes = Counter()
+        paid_by_source = Counter()
         paid = 0
         for row in store.dashboard():
             if row["id"] in self._orders and row["verified_minor_units"] is not None:
                 event = self._events[self._orders[row["id"]]]
                 groups[event["kind"], event["offer_id"], event["campaign"]]["paid"] += 1
                 amounts[row["currency"]] += row["verified_minor_units"]
+                outcomes[row["status"]] += 1
+                paid_by_source[event["source"]] += 1
                 paid += 1
         return dict(mode="demo", actions=dict(totals), events_by_source=dict(sources),
+                    paid_by_source=dict(paid_by_source), paid_order_states=dict(outcomes),
+                    attempts_without_receipt=totals["checkout"] - paid,
                     simulated_minor_units=dict(amounts), paid=paid,
                     checkout_to_paid=paid / totals["checkout"] if totals["checkout"] else None,
                     breakdown=[dict(kind=k, offer_id=o, campaign=c, counts=dict(v))

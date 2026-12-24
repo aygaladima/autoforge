@@ -1,4 +1,5 @@
 """Run explicitly with python -m unittest growth.check_listings on combined branches."""
+import re
 from copy import deepcopy
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -18,6 +19,25 @@ class Combined(test_web.Web):
         self.shop = Shop(0, production_demo=True)
         self.addCleanup(self.shop.server_close)
 
+    def confirm(self, path, selection):
+        before = self.shop.store.dashboard()
+        review = self.request(path, 200, selection)
+        self.assertIn(b"Simulated total", review)
+        self.assertEqual(before, self.shop.store.dashboard())
+        token = re.search(b'name="token" value="([a-f0-9]+)"', review)[1].decode()
+        self.request("/confirm", 303, dict(token=token))
+        self.request("/confirm", 403, dict(token=token))
+
+    def test_confirm_rejects_changes(self):
+        path = "/offers/brief-v1"
+        self.request("/confirm", 400, dict(token=self.token(path)))
+        review = self.request(path, 200, dict(token=self.token(path), deadline="2027-04-01"))
+        self.assertIn(b"2027-04-01", review)
+        token = re.search(b'name="token" value="([a-f0-9]+)"', review)[1].decode()
+        self.request("/confirm", 400, dict(token=token, amount=1))
+        self.request("/confirm", 400, dict(token=self.token(path)))
+        self.assertEqual(self.shop.store.dashboard(), [])
+
     def test_templates(self):
         for key, fields, text in [
             ("pricing-v1", {}, "Notebook"),
@@ -28,7 +48,7 @@ class Combined(test_web.Web):
             self.cookie = ""
             path = "/offers/" + key
             self.request(path, 400, dict(token=self.token(path), amount=1))
-            self.request(path, 303, dict(token=self.token(path), **fields))
+            self.confirm(path, dict(token=self.token(path), **fields))
             self.assertIn(b'href="/guide"', self.request("/order"))
             self.assertIn(b"LibreOffice", self.request("/guide"))
             data = self.request("/download", 200, dict(token=self.token("/order")))
@@ -72,3 +92,25 @@ class Combined(test_web.Web):
                 self.assertIn(b"table:formula", data)
             finally:
                 worker.db.close()
+
+    def test_discovery(self):
+        from growth.workflow import discovery_paths
+        descriptions = set()
+        for path in discovery_paths():
+            body = self.request(path)
+            self.assertIn(b"noindex,nofollow", body)
+            description = re.search(b'name="description" content="([^"]+)"', body)[1]
+            self.assertNotIn(description, descriptions, path)
+            descriptions.add(description)
+        self.assertIn(b"/offers/billing-v1?from=guide", self.request("/learn/quotation-or-invoice"))
+        self.request("/offers/pricing-v1?from=calculator")
+        token = self.token("/offers/billing-v1?from=guide")
+        self.confirm("/offers/billing-v1", dict(token=token, type="Invoice"))
+        self.assertIn(b"USD 6.00", self.request("/order"))
+        self.request("/support", 200, dict(token=self.token("/support"), topic="Security incident"))
+        self.assertEqual(self.shop.queue[-1]["priority"], "urgent")
+        self.assertEqual(self.shop.queue[-1]["offer_id"], "billing-v1")
+        report = self.shop.growth.report(self.shop.store)
+        self.assertEqual(report["paid_by_source"], {"guide": 1})
+        self.assertEqual(report["paid_order_states"], {"ready": 1})
+        self.assertEqual(report["attempts_without_receipt"], 0)

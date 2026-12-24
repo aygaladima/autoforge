@@ -1,0 +1,12 @@
+{
+  "releases": [
+    {
+      "ocid": "ocds-000000-DEMO",
+      "date": "2026-12-01T09:00:00Z",
+      "tender": {
+        "status": "active",
+        "title": "Synthetic example for a pricing spreadsheet"
+      }
+    }
+  ]
+}

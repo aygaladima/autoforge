@@ -89,15 +89,16 @@ class Listings:
             fields = f'<label>Sample {name}<select name="{name}">{options(choices)}</select></label>'
         title = escape(row["title"])
         app = "Calc" if ext == "fods" else "Writer"
-        return page(row["title"], f"""<article itemscope itemtype="https://schema.org/Product">
+        schema = "Product" if kind == "product" else "Service"
+        return page(row["title"], f"""<article itemscope itemtype="https://schema.org/{schema}">
+        <a href="/{kind}s">← All {kind}s</a><br>
         <small>{kind} · Flat OpenDocument</small><h1 itemprop="name">{title}</h1>
         <h2>{summary}</h2><p itemprop="description">{scope}</p>
         <p>Requires a .{ext} editor such as LibreOffice {app}. Use synthetic data only.</p>
-        <h2>Demo checkout · {price(row)}</h2><p>One file per browser session. No charge.</p>
-        {form('/offers/' + key, token, fields, 'Place demo order')}</article>""")
+        <h2>Demo checkout · {price(row)}</h2><p>One .{ext} file, one download, one order per session. No payment details or real charge. Check your selection before placing the order.</p>
+        {form('/offers/' + key, token, fields, 'Review selection')}<p><a href="/terms">Read demo terms</a></p></article>""", summary + " " + scope)
 
-    def order(self, key, data, source):
-        kind, row = self.rows[key]
+    def requirements(self, key, data):
         name, choices = self.choices(key)
         if name:
             if set(data) != {name} or data[name] not in choices:
@@ -106,8 +107,26 @@ class Listings:
             self.validate(key, fields)
         elif data:
             raise ValueError
+        return fields if name else None
+
+    def review(self, key, data, token):
+        self.requirements(key, data)
+        kind, _ = self.rows[key]
+        offer = self.store.offers[kind, key]
+        choice = "".join(f"<dt>Sample {name}</dt><dd>{escape(value)}</dd>" for name, value in data.items())
+        return page("Review selection", f"""<small>Demo checkout</small><h1>Review selection</h1>
+        <h2>{escape(offer['title'])}</h2><dl class="receipt">{choice}
+        <dt>Format</dt><dd>.{COPY[key][0]}</dd><dt>Simulated total</dt><dd>{price(offer)}</dd></dl>
+        <p>No charge or external payment. One download in this browser session.
+        Check the file type and any sample choices before confirming.</p>
+        {form('/confirm', token, '', 'Place demo order')}
+        <p><a href="/offers/{key}">Change selection</a> · <a href="/terms">Demo terms</a></p>""")
+
+    def order(self, key, data, source):
+        kind, _ = self.rows[key]
+        fields = self.requirements(key, data)
         oid = self.tracker.checkout(self.store, kind, key, source)
-        if name:
+        if fields is not None:
             self.bindings[oid, SAMPLES["customer"]["id"], key] = fields
             self.store.production = self.make(self.bindings)
         return oid

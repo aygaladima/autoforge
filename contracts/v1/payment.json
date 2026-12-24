@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "payment",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "order_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "amount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "maxLength": 3
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "verified",
+        "rejected"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "order_id",
+    "amount",
+    "currency",
+    "status"
+  ],
+  "additionalProperties": false
+}

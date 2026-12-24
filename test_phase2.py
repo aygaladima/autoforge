@@ -11,6 +11,7 @@ from pypdf import PdfWriter
 
 import artifacts
 from core import simulate
+from growth import test_web
 from integration import application, reports
 from maintenance import copy_database
 from payments import PaystackTest
@@ -256,3 +257,72 @@ worker.tick()
             self.assertFalse(self.api.tick())
         self.assertEqual(len(reports(self.api)["Artifacts"]), 1)
         self.assertIn(b"Quotation", self.api.download(oid, self.api.approve(oid)))
+
+
+class ConfirmedService(unittest.TestCase):
+    """Exercise the actual reviewed storefront with a separate durable worker."""
+
+    request = test_web.Web.request
+    token = test_web.Web.token
+
+    def test_customer_binding_survives_worker_and_shop_restart(self):
+        import re
+        import subprocess
+        import sys
+        from concurrent.futures import ThreadPoolExecutor
+        from growth.web import Shop
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / "store.db"
+        self.pool = ThreadPoolExecutor(1)
+        self.addCleanup(self.pool.shutdown)
+        self.cookie = ""
+
+        def start_shop():
+            self.shop = Shop(0, True, application(path))
+            self.shop.timeout = 2
+            self.addCleanup(self.shop.server_close)
+
+        start_shop()
+        offer = "/offers/brief-v1"
+        review = self.request(offer, 200, dict(token=self.token(offer), deadline="2027-04-01"))
+        self.assertFalse(self.shop.store.dashboard())
+        token = re.search(rb'name="token" value="([a-f0-9]+)"', review)[1].decode()
+        self.request("/confirm", 303, dict(token=token))
+        self.request("/confirm", 403, dict(token=token))
+        store = self.shop.store
+        owner = self.cookie
+        receipt = dict(store.db.execute("SELECT * FROM payments").fetchone())
+        self.assertFalse(store.record_verified(receipt))
+        self.assertEqual(store.health()["queue"], 1)
+        self.assertEqual(store.dashboard()[0]["attempts"], 0)
+        self.shop.server_close()
+
+        # Simulate a crash after the claim. Advance the clock only in the
+        # replacement worker. Neither subprocess receives customer fields.
+        def run_worker(body):
+            return subprocess.run([sys.executable, "-c",
+                "import sys, os\nfrom integration import application\n"
+                "store = application(sys.argv[1])\n" + body, str(path)], timeout=30).returncode
+
+        self.assertEqual(run_worker(
+            "store.prepare = lambda *args: os._exit(73)\nstore.tick()"), 73)
+        self.assertEqual(run_worker(
+            "from unittest.mock import patch\n"
+            "expiry = store.db.execute('SELECT until FROM claims').fetchone()[0]\n"
+            "with patch('time.time', return_value=expiry):\n"
+            "    sys.exit(0 if store.tick() else 1)"), 0)
+
+        start_shop()
+        self.assertEqual(self.shop.store.dashboard()[0]["attempts"], 2)
+        self.cookie = ""
+        self.assertNotIn(receipt["order_id"].encode(), self.request("/order"))
+        self.request("/download", 400, dict(token=self.token(offer)))
+        self.cookie = owner
+        data = self.request("/download", 200, dict(token=self.token("/order")))
+        self.assertIn(b"2027-04-01", data)
+        self.assertIn(receipt["order_id"].encode(), data)
+        self.request("/download", 400, dict(token=self.token(offer)))
+        self.assertFalse(self.shop.store.record_verified(receipt))
+        self.assertEqual(self.shop.store.health()["queue"], 0)

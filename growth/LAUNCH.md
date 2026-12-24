@@ -27,3 +27,39 @@ A small shop can use one sheet to compare units, unit cost and selling price. Th
 |Single-item quotation or invoice · USD 6|Independent sellers, /offers/billing-v1|Choose the document type in the demo. The .fodt shows quantity times unit price. No extra tax, discount or fee calculation.|See a sample quotation with a clear quantity, unit price and total.|
 
 Only predefined synthetic requirements are accepted. The sandbox does not deliver custom work to actual customers. Before release, review real requirements handling, rendering in supported editors, template rights, pricing, provider eligibility, customer policies, access control and fulfilment recovery. Require owner authorization before activating any channel.
+
+## Phase 2 launch decisions · operator review only
+
+Reviewed against main 51d5364 with Agent 2's templates 00ea806. All four proposed prices above match the integrated USD minor-unit catalogue. These are untested pricing proposals. Review support time, provider fees, taxes and payout costs before choosing a margin. No discount, sales target or customer count is implied. The single-item sample invoice total of USD 153.00 is unrelated to its USD 6.00 template service price.
+
+|Audience and draft channel|Useful first step|Related offer and proposed price|Decision signal after approval|
+|---|---|---|---|
+|Small sellers reading a pricing article|/learn/margin and /tools|pricing-v1 at USD 7|Compare guide and calculator visits, attributed checkouts and paid receipts separately.|
+|Shops adapting the six rows|Offer a currency-label comparison on the service page|planner-v1 at USD 12|Review questions about conversion and item limits before expanding.|
+|Independent designers planning a handover|/learn/project-brief|brief-v1 at USD 9|Inspect brief-related enquiries and successful deliveries.|
+|Solo suppliers preparing a quote|/learn/quotation-or-invoice|billing-v1 at USD 6|Check confusion between document totals and the purchase amount.|
+
+Keep the editorial drafts private until owner review. Before a pilot, specify the review window, budget and stop criteria. Pause immediately on a wrong amount, unintended contact, disclosure, duplicate charge or incorrect file. Reconcile with Core before resuming. Never infer a conversion lift from the sandbox.
+
+## Proposed customer policies for review
+
+* **Scope and compatibility.** Show the file type, software requirement, editable fields, exclusions, price and currency before confirmation. The template guide recommends Calc and Writer. Other editors are unverified. Explain that currency changes do not convert numbers and Writer totals require manual updates after edits.
+* **Delivery and support.** Provide an order reference and private status page. Release files only after trusted payment and quality checks. For an interrupted download, verify ownership and redemption history before any replacement. Do not ask for payment credentials or disclose a download token in support.
+* **Corrections and disputes.** Route duplicate charges, inaccurate deliverables, cancellations, refunds and legal complaints to an authorized operator. Preserve relevant records under an approved policy. Never promise an outcome or limit statutory rights. Resolve jurisdiction, contact address, response targets and mandatory disclosures before publishing.
+* **Data and marketing.** Explain what is collected and why. Separate order processing from optional marketing. Provide access, correction, withdrawal and deletion channels with a documented retention period and lawful exceptions. No real customer intake until those controls are approved. Review the proposed licence in production/GUIDE.md with the owner before distribution.
+
+## Independent commercial connections and evidence gates
+
+**Decision as of this review — private sandbox only.** None of the following external connections has been activated or verified here. No subscription, provider purchase or publication is authorized by this document.
+
+|Area|Connection or owner decision|Evidence required to proceed|
+|---|---|---|
+|Hosting and security|Owner-controlled domain, DNS, TLS, private Core and worker, secure secrets and backups|Agent 1 demonstrates authenticated access, cross-customer isolation, abuse limits, rollback and restore. Never forward the demo HTTP server.|
+|Service fulfilment|Core transaction, immutable brief, reviewed template revision and restricted artifact storage|Create a service, stop the worker, restart without resupplying fields, validate matching output, reject replay and verify deletion. Still blocked on Core.|
+|Orders and money|Agent 1's authorized provider sandbox, for example an eligible hosted checkout or Paystack account|Verify country, currency, fees, payouts and tax requirements. Test signed events, mismatches, duplicates, failed checkout, refunds and reconciliation. Confirm owner approval before any live key.|
+|Messaging and support|Verified sender domain with SPF, DKIM and DMARC, approved provider and monitored inbox if email is enabled|Test consent scope, unsubscribe suppression, bounce handling, duplicate prevention, redaction, escalation and stop control with authorized test recipients. Optional marketing stays disabled otherwise.|
+|Search and acquisition|Canonical domain, reviewed copy and optionally a verified search console|Replace loopback URLs and exclude fixtures. Validate production sitemap, crawl policy, metadata, internal links and accessibility before enabling indexing. No submission from this branch.|
+|Commercial reporting|Trusted Core events, provider settlements and approved accounting records|Reconcile test totals by currency. Separate refunds, costs and disputes. Keep demonstrations out of real reporting. Document privacy basis and retention before analytics.|
+|Release authority|Owner and integration review|Approve pricing, licence, customer policies, supported editors and operational responsibilities. Record sign-off on the tested revision and a rollback owner.|
+
+The local Python workflows need no AI subscription or external marketing account. A live provider may have fees. Obtain authorization before making commitments.

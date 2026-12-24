@@ -20,6 +20,7 @@ with sync_playwright() as pw:
             if choice:
                 tab.select_option("select", label=choice)
             tab.click("button")
+            tab.click("form[action='/confirm'] button")
             tab.wait_for_url(base+"/order")
             for _ in range(20):
                 if "ready" in tab.inner_text("main"):

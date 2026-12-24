@@ -37,3 +37,28 @@ Implementation b15d917 adds bounded UTF-8 JSON intake in production/requirements
 All 21 discovery tests passed. All four simulated deliveries passed. Against the isolated growth export at 7260e13, 16 overlapping production and storefront tests passed. The listing descriptions match the four sample formats and current scope. Missing billing fields blocked approval, heartbeat stayed visible, and a restarted worker waited until the scheduled retry before producing a single redeemable document. The queue persisted in SQLite. The test supplied the binding again explicitly.
 
 Next run the synchronization commands above. Review PR #4 feedback and check for Agent 1's durable snapshot loader. Until it is available, keep separate-process service checkout disabled outside isolated tests.
+
+## Phase 2 · 24 December 2026 Africa/Lagos
+
+PR #4 and #3 merged. Local and remote product-engine fast-forwarded to integrated main 51d5364. Separate branch product-formats, implementation 7c2710e and this checkpoint. [PR #5](https://github.com/aygaladima/autoforge/pull/5) is open for review. Run git rev-parse HEAD for the checkpoint revision.
+
+Added production/exports.py and review.py, test_production_exports.py, five PDF previews and READINESS.md. Updated GUIDE.md and README.md. Existing masters, core, growth, payment and v1 files unchanged. The readiness checklist contains exact reproduction steps, usage, licences and release conditions.
+
+All 40 discovery tests passed locally with AUTOFORGE_EXPORT_TESTS=1 including a fresh run of five conversions. The normal fast suite skips the converter test. All 9 growth.check_listings tests passed against merged Agent 3 checkout and Chromium passed download checks at 375 and 1280 pixels. Checked all five ZIPs, 20 review files, DOCX paragraph styles and text, XLSX formulas and cached values, rendered PDF pages and synthetic references. The changed XLSX copy recalculated to 401 after removing all 13 cached results. Three independent processes with missing or wrong-order bindings escalated three service jobs with zero files. Wrong customer and offer prevented export.
+
+As of verification core-automation remained at 24ee4c9. No published durable requirements loader or binary store was present. The positive independent restart path remains unverified. No new owner archives appeared in the workspace or Drive filename search. Keep launches disabled pending READINESS.md gates. No scheduled runs.
+
+Next executable action before the cutoff
+
+```sh
+git status -sb
+git fetch origin main
+git ls-remote --heads origin
+gh pr list
+gh pr view 5 --comments
+git diff 51d5364..origin/main -- ARCHITECTURE.md BOARD.md CHECKPOINT.md core.py adapters.py app.py
+python -m unittest discover -v
+python -m unittest growth.check_listings -v
+```
+
+Review feedback and Agent 1's published loader first. Use the independent worker protocol in READINESS.md with only the persisted database and reviewed configuration. Never inject a replacement service payload to claim restart success. Follow the Jan 8 2027 cutoff.

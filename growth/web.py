@@ -1,17 +1,18 @@
 """Private disposable storefront. Run with python -m growth.web."""
+import time
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from sqlite3 import Error
 from urllib.parse import parse_qsl
 
-from core import Store, uid
+from artifacts import MIME
+from core import Store, digest, uid
 from growth.adapter import growth, sample
+from growth.consent import Preferences
+from growth.discovery import GUIDES, catalogue, learn
 from growth.support import REQUIREMENTS, enquire
 from growth.views import page, render, service_confirmation
-import time
-from artifacts import MIME
-from core import digest
 from growth.listings import COPY, Listings
 
 
@@ -82,7 +83,7 @@ class Handler(BaseHTTPRequestHandler):
                                               (digest(self.sid), now)).fetchone()
             if recovered:
                 shop.sessions[self.sid] = dict(token=uid(), expires=recovered["expires"], order=recovered["oid"],
-                                               source="direct", requests=0, brief=None)
+                                               sources={}, requests=0, brief=None, preferences=Preferences())
         self.new = self.sid not in shop.sessions
         if self.new:
             if self.command != "GET":
@@ -90,7 +91,7 @@ class Handler(BaseHTTPRequestHandler):
             if len(shop.sessions) >= 100:
                 return self.reply(429)
             self.sid = uid()
-            shop.sessions[self.sid] = dict(token=uid(), expires=now+1800, order=None, source="direct", requests=0, brief=None)
+            shop.sessions[self.sid] = dict(token=uid(), expires=now+1800, order=None, sources={}, requests=0, brief=None, preferences=Preferences())
         session = shop.sessions[self.sid]
         self.customer = {"id": digest(self.sid)}
         session["requests"] += 1
@@ -99,14 +100,25 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.command == "POST":
                 return self.submit(session)
-            if self.path in ("/product?from=calculator", "/offers/pricing-v1?from=calculator"):
-                session["source"] = "calculator"
-                self.path = self.path.split("?")[0]
+            if self.path == "/preferences":
+                return self.reply(200, session["preferences"].render(session["token"]))
+            if self.path == "/learn" or self.path in GUIDES:
+                return self.reply(200, learn(self.path, bool(shop.listings)))
+            route, _, query = self.path.partition("?")
+            source = {"from=calculator": "calculator", "from=guide": "guide"}.get(query, "direct")
+            if source != "direct" and (route == "/product" or route.startswith("/offers/")):
+                self.path = route
             if self.path in ("/", "/product", "/service"):
                 service = self.path == "/service"
+                key = "s1" if service else "p1"
+                if self.path == "/" and shop.listings:
+                    key = "pricing-v1"
+                if self.path != "/":
+                    session["sources"][key] = source
                 shop.growth.record(uid(), "visit" if self.path == "/" else "view",
-                                   "service" if service else "product", "s1" if service else "p1",
-                                   "direct" if service else session["source"])
+                                   "service" if service else "product", key, source)
+            if shop.listings and self.path in ("/", "/products", "/services"):
+                return self.reply(200, catalogue(self.path, shop.listings))
             if shop.listings and self.path == "/guide":
                 import production
                 guide = Path(production.__file__).with_name("GUIDE.md")
@@ -114,17 +126,15 @@ class Handler(BaseHTTPRequestHandler):
             if shop.listings and self.path.startswith("/offers/"):
                 key = self.path.removeprefix("/offers/")
                 kind, _ = shop.listings.rows[key]
-                shop.growth.record(uid(), "view", kind, key, session["source"])
+                session["sources"][key] = source
+                shop.growth.record(uid(), "view", kind, key, source)
                 return self.reply(200, shop.listings.detail(key, session["token"]))
             order = next((r for r in shop.store.dashboard() if r["id"] == session["order"]), None)
             if order:
                 order["title"] = shop.store.offers[order["kind"], order["offer_id"]]["title"]
             body = render(self.path, session["token"], order)
             if shop.listings:
-                if self.path in ("/", "/products", "/services"):
-                    cards = shop.listings.cards(self.path[1:-1])
-                    body = body.replace("</main>", cards + "</main>")
-                elif self.path == "/order" and order and order["offer_id"] in COPY:
+                if self.path == "/order" and order and order["offer_id"] in COPY:
                     body = body.replace("</main>", '<p><a href="/guide">Open the customer guide →</a></p></main>')
                 elif self.path == "/tools":
                     body = body.replace("</main>", '<a href="/offers/pricing-v1?from=calculator">Compare item margins →</a></main>')
@@ -147,14 +157,26 @@ class Handler(BaseHTTPRequestHandler):
         pairs = parse_qsl(self.rfile.read(size).decode("ascii"), strict_parsing=True,
                           keep_blank_values=True, max_num_fields=3)
         data = dict(pairs)
-        if len(data) != len(pairs) or data.pop("token", "") != session["token"]:
-            return self.reply(403)
+        submitted = data.pop("token", "")
+        if len(data) + 1 != len(pairs) or submitted != session["token"]:
+            return self.reply(403, page("Form expired", "<h1>Reload this form</h1>"
+                              '<p>Check <a href="/order">My order</a> before submitting again.</p>'))
         session["token"] = uid()
+        if self.path == "/preferences" and set(data) == {"choice"}:
+            session["preferences"].change(data["choice"])
+            return self.reply(303, location="/preferences")
         if shop.listings and self.path.startswith("/offers/"):
             key = self.path.removeprefix("/offers/")
             if key not in shop.listings.rows or session["order"]:
                 raise ValueError
-            session["order"] = shop.listings.order(key, data, session["source"], self.customer)
+            body = shop.listings.review(key, data, session["token"])
+            session["selection"] = (key, data, session["sources"].get(key, "direct"), session["token"])
+            return self.reply(200, body)
+        if shop.listings and self.path == "/confirm" and not data and not session["order"]:
+            selection = session.pop("selection", None)
+            if selection is None or selection[3] != submitted:
+                raise ValueError
+            session["order"] = shop.listings.order(*selection[:3], customer=self.customer)
             return self.fulfil()
         if self.path == "/checkout" and data in ({"offer": "p1"}, {"offer": "s1"}):
             service = data["offer"] == "s1"
@@ -163,7 +185,7 @@ class Handler(BaseHTTPRequestHandler):
             if session["order"] is None:
                 session["order"] = shop.growth.checkout(
                     shop.store, "service" if service else "product", data["offer"],
-                    "direct" if service else session["source"], customer=self.customer)
+                    session["sources"].get(data["offer"], "direct"), customer=self.customer)
                 if service:
                     session["brief"]["order_id"] = session["order"]
                 return self.fulfil()
@@ -186,8 +208,11 @@ class Handler(BaseHTTPRequestHandler):
         if ((self.path == "/service" and set(data) == {"material", "topic"}
              and data["topic"] in REQUIREMENTS) or
                 (self.path == "/support" and set(data) == {"topic"})):
-            answer = enquire(shop.growth, shop.queue, **data)
-            if shop.store.integrated and shop.queue:
+            context = next(((r["kind"], r["offer_id"]) for r in shop.store.dashboard()
+                            if r["id"] == session["order"]), None)
+            previous_count = len(shop.queue)
+            answer = enquire(shop.growth, shop.queue, context=context, **data)
+            if shop.store.integrated and len(shop.queue) > previous_count:
                 ticket = shop.queue[-1]
                 with shop.store.db:
                     shop.store.db.execute("INSERT OR IGNORE INTO activity(id,category,detail) VALUES(?, 'support', ?)",
@@ -236,11 +261,14 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
-    parser.add_argument("--production-demo", action="store_true")
-    with Shop(production_demo=parser.parse_args().production_demo) as server:
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--production-demo", action="store_true", help="Include reviewed templates (default)")
+    modes.add_argument("--fixtures-only", action="store_true", help="Original Guide and Review only")
+    with Shop(production_demo=not parser.parse_args().fixtures_only) as server:
         print("Private demo at http://127.0.0.1:8090")
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             print(server.growth.report(server.store))
             print("Review queue", server.queue)
+            print("Demo tip opt-ins", sum(s["preferences"].allowed for s in server.sessions.values()))

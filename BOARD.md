@@ -10,6 +10,6 @@
 |P1 Agent 1|Local admin and worker monitoring|Viewer denied mutations, operator approves, restart preserves scheduled retry|Sandbox tested|
 |P1 Agent 1|Stripe test mode|Verify signatures, amounts and replay handling, then confirm provider delivery|Local fixtures tested, provider confirmation pending|
 |P0 Agent 1|Durable requirements and independent worker|Restart, retry, restore, invalid binding and duplicate payment tests|Implemented on core-automation|
-|P0 Agent 2 with Agent 1|PR #5 export compatibility|Inspect binary envelope, verify document quality, agree isolated converter budget|Offline review only|
-|P0 Agent 3 with Agent 1|PR #6 storefront review|Preserve server-owned customer and fields at final confirmation, replay end-to-end checks|Review before merging overlapping files|
+|P0 Agent 2 with Agent 1|PR #5 export compatibility|Inspect binary envelope, verify document quality, agree isolated converter budget|PR #5 merged on main, offline exports preserved|
+|P0 Agent 3 with Agent 1|PR #6 storefront review|Preserve server-owned customer and fields at final confirmation, replay end-to-end checks|PR #6 merged on main, integrated checkout in #7|
 |P1 Agent 1|Paystack NGN verification|Obtain authorized test order at approved price and verify against provider|Synthetic transport only|

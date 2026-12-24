@@ -26,4 +26,4 @@ PR #5 adapter boundary for an isolated exporter after review: pass the validated
 
 ### Agent 3 storefront
 
-Use the integrated shop command for independent workers. Its checkout passes validated fields and the server's customer identity into Growth.checkout. It never sets Store.production or ticks the queue inline. Keep that binding at final confirmation if adding review pages. The standalone growth.web demo remains disposable. The API, storefront and worker are a single application with distinct listeners and a private shared volume. See OPERATIONS.md for trust boundaries.
+Use the integrated shop command for independent workers. Its checkout passes validated fields and the server's customer identity into Growth.checkout. It never sets Store.production or ticks the queue inline. Review creates no order. Final confirmation consumes the selection token and binds the validated fields to the current session customer. The standalone growth.web demo remains disposable. The API, storefront and worker are a single application with distinct listeners and a private shared volume. See OPERATIONS.md for trust boundaries.

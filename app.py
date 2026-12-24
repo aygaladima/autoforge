@@ -1,5 +1,6 @@
 """Loopback-only demonstration API."""
 import access
+import readiness
 import payments
 import operations
 import hmac
@@ -67,6 +68,13 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                 raise ValueError()
             return data
 
+        def payload(self):
+            from pricing import unique
+            data = json.loads(self.raw(),object_pairs_hook=unique)
+            if type(data) is not dict:
+                raise ValueError("Expected JSON object")
+            return data
+
         def dispatch(self):
             route = self.command, self.path
             auth = self.headers.get("Authorization", "")
@@ -77,6 +85,9 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
             try:
                 if len(self.headers.get_all("Authorization", [])) > 1 or "Transfer-Encoding" in self.headers or len(self.headers.get_all("Content-Length", [])) > 1:
                     raise ValueError()
+                if route == ("GET","/monitor") and edge and not customer_only:
+                    result = readiness.report(store)
+                    return self.reply(200 if result["ok"] else 503,result)
                 if route == ("GET", "/favicon.ico"):
                     self.send_response(204)
                     self.end_headers()
@@ -94,7 +105,7 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                 if len([t for t in failures.get(addr, []) if now-t < 60]) >= 12:
                     return self.reply(429, {})
                 if restricted and route == ("POST", "/login"):
-                    data = json.loads(self.raw())
+                    data = self.payload()
                     token = access.login(store.db, data["login"],data["password"],data.get("code",""),addr,customer_only)
                     return self.reply(200, {"session":token})
                 actor = access.identify(store.db, auth) if restricted else None
@@ -152,7 +163,7 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                     self.end_headers()
                     return self.wfile.write(data)
                 if actor and route == ("POST", "/controls"):
-                    change = json.loads(self.raw())
+                    change = self.payload()
                     access.control(store.db,actor,change["name"],change["value"])
                     return self.reply(200,{})
                 customer = actor and actor["role"] == "customer"
@@ -160,7 +171,7 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                     if self.command == "POST":
                         access.throttle(store.db,"account:"+actor["id"],12,int(now))
                     if route == ("POST","/support"):
-                        data = json.loads(self.raw())
+                        data = self.payload()
                         return self.reply(201, {"ticket": operations.ticket(store,actor,data["id"],data["topic"])})
                     if route == ("GET","/catalogue"):
                         return self.reply(200, operations.catalogue(store,modes))
@@ -173,7 +184,7 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                         return self.reply(200, [dict(row,automatic=row["status"]=="ready" and
                             operations.releasable(store,row["id"],actor["id"])) for row in rows])
                     if route == ("POST","/checkout") and paystack:
-                        data = json.loads(self.raw())
+                        data = self.payload()
                         owned = store.db.execute("SELECT currency FROM orders WHERE id=? AND customer_id=?",
                                                  (data["id"],actor["id"])).fetchone()
                         if not owned or owned[0] not in modes:
@@ -212,10 +223,10 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                 if not operator and not customer:
                     raise PermissionError()
                 if route == ("POST","/resolve") and actor and operator:
-                    operations.resolve(store,actor,json.loads(self.raw())["ticket"])
+                    operations.resolve(store,actor,self.payload()["ticket"])
                     return self.reply(200,{})
                 if route == ("POST","/reconcile") and paystack:
-                    applied = payments.verify_reference(store,json.loads(self.raw())["id"],paystack)
+                    applied = payments.verify_reference(store,self.payload()["id"],paystack)
                     return self.reply(200, {"applied":applied})
                 if route == ("GET", "/"):
                     return self.reply(200, store.dashboard())
@@ -225,7 +236,9 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                     size = int(self.headers.get("Content-Length", "0"))
                     if not 0 <= size <= 4096:
                         raise ValueError()
-                    fields = decode_requirements(offer, self.rfile.read(size)) if size else None
+                    fields = decode_requirements(offer, self.raw()) if size else None
+                    if restricted and not store.offered(offer):
+                        raise PermissionError()
                     if restricted and offer in ("p1","s1"):
                         raise ValueError("No fixtures")
                     who = actor["id"] if customer else uid()
@@ -253,6 +266,12 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                     return self.reply(200, {})
                 self.reply(404, {})
             except PermissionError:
+                if len(failures)>=1024 and addr not in failures:
+                    for peer in list(failures):
+                        if failures[peer][-1]<=now-60:
+                            del failures[peer]
+                    if len(failures)>=1024:
+                        return self.reply(429,{})
                 failures[addr] = [t for t in failures.get(addr, []) if now-t < 60] + [now]
                 with store.db:
                     store.db.execute("INSERT INTO activity(id,category,detail) VALUES(?, 'security','denied')", (uid(),))
@@ -277,14 +296,9 @@ if __name__ == "__main__":
     os.umask(0o077)
     store = application(os.getenv("DB", "sandbox.db"))
     mode = sys.argv[1]
-    if mode in ("shop","serve","demo") and store.db.execute(
-            "SELECT 1 FROM accounts UNION ALL SELECT 1 FROM migrations WHERE name='private-v1'").fetchone():
-        raise SystemExit("Private database cannot run in demo mode")
+    if mode in ("shop","serve","demo","private"):
+        readiness.bind_profile(store.db,mode=="private")
     if mode == "private":
-        with store.db:
-            if store.db.execute("SELECT 1 FROM shop_sessions").fetchone():
-                raise SystemExit("Use a dedicated private volume")
-            store.db.execute("INSERT OR IGNORE INTO migrations VALUES('private-v1')")
         key = access.secret("PAYSTACK") if any(os.getenv("PAYSTACK_"+cur+"_TEST")=="confirmed"
                                                for cur in ("USD","NGN")) else None
         api = handler(store, secrets.token_hex(32), secrets.token_hex(32), restricted=True, paystack=key)

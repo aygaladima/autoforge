@@ -9,3 +9,4 @@
 **/__pycache__
 !checks/exports.py
 !deploy/nginx.conf
+!requirements-linux-amd64.lock

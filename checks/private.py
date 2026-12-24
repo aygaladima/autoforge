@@ -66,6 +66,12 @@ for name in ['alice','bob']:
     access.enroll(db,name,'customer',{pwd!r})
 """
         compose("exec","-T","api","python","-",data=provision.encode())
+        request("/monitor",expected=404)
+        request("/monitor",admin=True,no_cert=True,expected=400)
+        assert request("/monitor",admin=True)["ok"]
+        probe = ["python3","checks/monitor.py","--host","127.0.0.1","--ca",str(root/"chain.pem"),
+                 "--cert",str(root/"staff.pem"),"--key",str(root/"staff.key")]
+        subprocess.run(probe,check=True)
         request("/admin",expected=404)
         assert b"Customer studio" in request("/")
         assert b"catalogue" in request("/shop.js")
@@ -82,6 +88,7 @@ for name in ['alice','bob']:
         request("/overview",admin=True,session=alice,expected=403)
         request("/my-orders",session=owner,expected=403)
         request("/controls",{"name":"paused","value":True},admin=True,session=owner)
+        assert subprocess.run(probe).returncode==1
         headers={"X-Offer":"pricing-v1","X-Format":"xlsx"}
         request("/orders","",session=alice,headers=headers,expected=400)
         request("/controls",{"name":"paused","value":False},admin=True,session=owner)

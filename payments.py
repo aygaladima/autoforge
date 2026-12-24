@@ -61,7 +61,7 @@ def initialize(store, oid, customer, email, secret, *, transport=None):
         store.active()
         order = store.db.execute("""SELECT * FROM orders WHERE id=? AND customer_id=?
             AND status='pending' AND currency IN ('USD','NGN')""", (oid,customer)).fetchone()
-        if not order:
+        if not order or not store.offered(order["offer_id"]):
             raise PermissionError()
         if order["currency"] == "NGN":
             from pricing import prices

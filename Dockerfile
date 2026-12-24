@@ -1,7 +1,7 @@
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 WORKDIR /app
-COPY requirements.txt .
-RUN --mount=type=secret,id=ca,target=/tmp/ca if [ -f /tmp/ca ]; then export PIP_CERT=/tmp/ca; fi && pip install --no-cache-dir -r requirements.txt && mkdir /data && chown 10001 /data
+COPY requirements-linux-amd64.lock .
+RUN --mount=type=secret,id=ca,target=/tmp/ca if [ -f /tmp/ca ]; then export PIP_CERT=/tmp/ca; fi && pip install --no-cache-dir --only-binary=:all: --require-hashes -r requirements-linux-amd64.lock && mkdir /data && chown 10001 /data
 COPY contracts contracts
 COPY ui ui
 COPY checks/exports.py checks/exports.py

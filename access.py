@@ -114,13 +114,19 @@ def control(db, actor, name, value):
     if actor["role"] != "owner":
         raise PermissionError()
     from production import INDEX
-    if name in {"paused", *("auto."+key for _,key in INDEX)} and type(value) is bool:
+    if name in {"paused", *(prefix+key for prefix in ("auto.","offer.") for _,key in INDEX)} and type(value) is bool:
         value = int(value)
     elif name == "daily_limit" and type(value) is int and 1 <= value <= 1000:
         pass
     else:
         raise ValueError("Unsupported or unsafe configuration")
     with db:
+        db.execute("BEGIN IMMEDIATE")
+        if name.startswith("offer.") and not value:
+            db.execute("DELETE FROM controls WHERE name=?", ("auto."+name[6:],))
+        if name.startswith("auto.") and value and db.execute(
+                "SELECT 1 FROM controls WHERE name=? AND value='0'",("offer."+name[5:],)).fetchone():
+            raise ValueError("Approve the offer first")
         db.execute("INSERT OR REPLACE INTO controls VALUES(?,?)", (name,str(value)))
         audit(db, actor["id"], name+"="+str(value))
 

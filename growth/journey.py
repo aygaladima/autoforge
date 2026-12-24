@@ -27,6 +27,10 @@ def exercise(port):
                 assert tab.evaluate("document.documentElement.scrollWidth <= innerWidth"), tab.url
                 assert tab.locator("h1").count() == 1
 
+            tab.keyboard.press("Tab")
+            assert tab.locator(".skip").evaluate("el => el === document.activeElement")
+            tab.keyboard.press("Enter")
+            assert tab.evaluate("document.activeElement.id") == "content"
             for link in ("nav a[href='/learn']", "main a[href='/learn/quotation-or-invoice']",
                          "main a[href^='/offers/billing-v1']"):
                 tab.click(link)
@@ -79,6 +83,9 @@ if __name__ == "__main__":
                     shop.handle_request()
                 future.result()
                 stats = report(shop.store.db)
+                assert dict(action="preview", offer="billing-v1", count=3) in stats["events"]
+                assert stats["channels"] == [dict(offer="billing-v1", source="guide", attempts=3,
+                                                  linked_receipts=3)]
                 assert stats["receipts"] == [dict(offer="billing-v1", currency="USD", source="guide",
                                                   receipts=3, minor_units=1800, delivered=3)]
                 assert shop.store.db.execute("SELECT count(*) FROM activity WHERE category='support'").fetchone()[0] == 3

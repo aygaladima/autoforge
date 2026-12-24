@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>AutoForge · Private order desk</title>
+<link rel="stylesheet" href="/store.css"><script defer src="/store.js"></script></head>
+<body><aside>Private rehearsal · Synthetic accounts only · No live payments</aside>
+<main><h1>Order desk</h1>
+<p>Choose one editable sample. Open .fods in LibreOffice Calc and .fodt in Writer.
+The private system retains orders, files and support topics. Use only test data.
+No marketing signup or real purchase.</p>
+<form id="login" method="post">
+<label>Customer login<input name="login" autocomplete="username" required></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+<button>Sign in</button></form>
+<p id="message" role="status"></p>
+<section id="desk" hidden>
+<button id="logout">Sign out</button>
+<h2>Choose a template</h2>
+<form id="selectOffer"><label>Template<select id="offer"></select></label>
+<p id="description"></p><label id="choice"><span></span><select id="option"></select></label>
+<button>Review order</button></form>
+<section id="review" hidden><h2>Review selection</h2><p id="summary"></p>
+<button id="confirm">Create pending order</button></section>
+<h2>My orders</h2><p>Refresh after test verification. Production runs automatically.
+For a ready file, obtain a single-use grant from the operator. Save before editing.</p>
+<button id="refresh">Refresh orders</button>
+<div id="orders"></div></section></main></body></html>

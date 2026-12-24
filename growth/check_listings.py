@@ -38,6 +38,21 @@ class Combined(test_web.Web):
         self.request("/confirm", 400, dict(token=self.token(path)))
         self.assertEqual(self.shop.store.dashboard(), [])
 
+    def test_reviewed_price_and_format_proposals(self):
+        for key, price, extension in (
+            ("pricing-v1", "7.00", "fods"), ("planner-v1", "12.00", "fods"),
+            ("billing-v1", "6.00", "fodt"), ("brief-v1", "9.00", "fodt"),
+        ):
+            path = "/offers/" + key
+            name, choices = self.shop.listings.choices(key)
+            selection = {name: choices[0]} if name else {}
+            listing = self.request(path)
+            review = self.request(path, data=dict(token=self.token(path), **selection))
+            for screen in (listing, review):
+                self.assertIn(("USD " + price).encode(), screen)
+                self.assertIn(("." + extension).encode(), screen)
+        self.assertFalse(self.shop.store.dashboard())
+
     def test_templates(self):
         for key, fields, text in [
             ("pricing-v1", {}, "Notebook"),
@@ -117,12 +132,25 @@ class Combined(test_web.Web):
 
     def test_demo_assets_and_price_tool(self):
         from growth.listings import PREVIEWS
+        from io import BytesIO
+        from pypdf import PdfReader
+        claims = {
+            "pricing-v1": ("Demo Studio / USD", "366.00"),
+            "planner-v1": ("Sample Paper Co / NGN", "366.00"),
+            "brief-v1": ("Spring print collection", "2027-03-01"),
+            "invoice": ("Invoice", "I-017", "Due", "USD 153.00"),
+            "quotation": ("Quotation", "Q-017", "Valid through", "USD 153.00"),
+        }
+        self.assertEqual(set(claims), {name for rows in PREVIEWS.values() for name, _ in rows})
         for key, samples in PREVIEWS.items():
             page = self.request("/offers/" + key)
             for name, _ in samples:
                 link = "/samples/" + name + ".pdf"
                 self.assertIn(link.encode(), page)
-                self.assertTrue(self.request(link).startswith(b"%PDF-"))
+                pdf = PdfReader(BytesIO(self.request(link)))
+                text = " ".join(" ".join(sheet.extract_text() for sheet in pdf.pages).split())
+                for claim in claims[name]:
+                    self.assertIn(claim, text, name)
         self.request("/samples/../planner.fods", 404)
         path = "/tools/price"
         for cost, percent, expected in [(400, 20, b"500 minor units"), (100, 33, b"150 minor units")]:

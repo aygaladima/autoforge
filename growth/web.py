@@ -144,7 +144,15 @@ class Handler(BaseHTTPRequestHandler):
                 sample = Path(production.__file__).parent / "previews" / name
                 if not sample.is_file():
                     raise LookupError
-                return self.reply(200, sample.read_bytes(), MIME["pdf"], ext="pdf")
+                payload = sample.read_bytes()
+                key = next(k for k, rows in PREVIEWS.items()
+                           if any(name == slug + ".pdf" for slug, _ in rows))
+                kind, _ = shop.listings.rows[key]
+                source = session["sources"].get(key, "direct")
+                if source == "referral" and not referral_enabled(key):
+                    source = "direct"
+                shop.growth.record(uid(), "preview", kind, key, source)
+                return self.reply(200, payload, MIME["pdf"], ext="pdf")
             if shop.listings and self.path == "/guide":
                 import production
                 guide = Path(production.__file__).with_name("GUIDE.md")

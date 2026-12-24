@@ -1,5 +1,6 @@
 # Growth sandbox
 
+See [owner onboarding](OWNER.md) for the separate private customer site, test boundaries and source review.
 Run from the repository root with the foundation dependencies. Run `python -m unittest discover -v` before integration. Single trusted operator and synthetic fixtures only. Use [OPERATIONS.md](../OPERATIONS.md) for integrated API, shop and worker processes. The standalone CLI below is disposable. See [Phase 3 controls](CONTROLS.md) for the operator commands.
 
 ## Agent 1 interface

@@ -62,3 +62,21 @@ python -m unittest growth.check_listings -v
 ```
 
 Review feedback and Agent 1's published loader first. Use the independent worker protocol in READINESS.md with only the persisted database and reviewed configuration. Never inject a replacement service payload to claim restart success. Follow the Jan 8 2027 cutoff.
+
+## Phase 3 handover · 24 December 2026 · Africa/Lagos
+
+Local branch phase3-production-review fast-forwarded from the initial checkout to main f43f65c after verifying ancestry of #5 and #7. Reviewed #10 and reused validation and test work from #9 (9462234). The old second converter, global bundle mode and storefront overrides in #9 conflict with the current architecture. Use this production adaptation with Core's per-order format, single lease and single private artifact. No changes to Core, Growth, v1 templates or earlier previews.
+
+The [inventory](INVENTORY.md) links synthetic packages, terms and compatibility evidence. The restricted API accepted 15 simulated orders across five variants. The worker stopped with the paid queue paused, a disposable worker exited after claiming a job using an accelerated lease clock, and a fresh app.py worker recovered from the DB alone. Five shop journeys separately recovered interrupted flat orders. All 18 negative snapshot cases reached exception with no files after three attempts. No customer data, real payment, publication or scheduled work.
+
+Run from the repository root in the worker image with networking disabled using the commands in READINESS.md. For the Growth comparison only, a disposable source copy used the growth directory from #8 at 40e6520. No merge or live agent sign-off. Agent 1 should review the image pin and isolated converter. Agent 3 should retain the I-017 correction from #8 and verify the final invoice preview against the merged storefront. Do not launch before those reviews and the outstanding owner and rights gates. No authorized legacy archive was available. Handover cutoff 8 January 2027 Africa/Lagos.
+
+Final networkless discovery with AUTOFORGE_EXPORT_TESTS=1 passed 82/82 on the main-based production branch and 92/92 with the pending Growth directory, with no skips. The separate main listing run passed 12/12. Reviewed the five rendered sample pages, matched source bytes and guide, verified ZIP checksums and checked embedded Liberation font subsets. Native Microsoft Office and intended-host deployment remain unverified.
+
+## Phase 4 release integration · 24 December 2026
+
+Preserved the private Phase 3 commit abffc46 and all five original ZIPs. The public review branch phase4-production starts from f43f65c (#10). It carries the production code, tests, guide and inventory without publishing the private ZIPs. It replaces the proposal in #9. No alternate bundle worker, Core changes, database marker or Growth overrides. Agent 1 coordination is recorded in the [PR #9 thread](https://github.com/aygaladima/autoforge/pull/9#issuecomment-8043290299). Await integrated review before merge.
+
+Networkless Python 3.12 worker tests with both AUTOFORGE_EXPORT_TESTS=1 and AUTOFORGE_REVIEW_DIR set to the preserved files passed 82 discovery and 12 listing checks. The same production changes with #8 growth at 3d3b36b passed 94 discovery and 14 listing checks including I-017. Both runs used synthetic orders. Each of 15 commercial downloads also recovered byte-for-byte on a fresh grant with one stored artifact. Five independent flat journeys and 18 invalid snapshot cases passed. No buyer fields were resubmitted. See [backup procedure](BACKUPS.md) and [inventory](INVENTORY.md).
+
+Next actions for Agent 1 are to retain the #10 per-order path and integrate the Growth correction from #8. Agent 3 should compare the merged invoice selection to its I-017 preview before release. Owner approval, market review and legacy rights remain open. No native Microsoft Office support, live payment or release authorization.

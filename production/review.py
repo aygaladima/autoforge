@@ -1,7 +1,9 @@
 """Build synthetic samples only with python -m production.review NEW_DIRECTORY."""
 import argparse
+import hashlib
 from pathlib import Path
 
+import artifacts
 from core import SAMPLES
 from . import INDEX
 from .demo import EXAMPLES
@@ -27,9 +29,15 @@ def samples():
 def build(folder):
     # Complete every check before writing any review packages.
     packages = {name: package(job, order, bindings) for name, job, order, bindings in samples()}
+    for data in packages.values():
+        artifacts.validate("zip", data)
     folder.mkdir(mode=0o700)
+    checksums = []
     for name, data in packages.items():
-        (folder / (name + ".zip")).write_bytes(data)
+        path = folder / (name + ".zip")
+        path.write_bytes(data)
+        checksums.append(f"{hashlib.sha256(data).hexdigest()}  {path.name}")
+    (folder / "SHA256SUMS").write_text("\n".join(sorted(checksums)) + "\n")
 
 
 if __name__ == "__main__":

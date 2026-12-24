@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AutoForge · Operations</title><link rel="stylesheet" href="/admin.css"><script src="/admin.js" defer></script></head>
+<body><header><b>◩ &nbsp;AutoForge</b><span>Sandbox</span><button id="exit" hidden>Sign out</button></header>
+<main><form id="login"><small>OPERATIONS</small><h1>Sign in</h1><label>Operator or viewer token<input type="password" required id="token" autocomplete="off"></label><button>Open dashboard</button></form>
+<div id="message" role="status"></div>
+<section hidden id="panel">
+<div class="row"><div><small id="role"></small><h1>Order activity</h1></div><button id="refresh">Refresh</button></div>
+<div id="stats"></div>
+<div class="row"><h2>Orders</h2><div id="controls"><select id="offers" aria-label="Sandbox offer"></select> <button id="create">Simulate order</button></div></div>
+<div class="scroll"><table><thead><tr><th>Order</th><th>Offer</th><th>Status</th><th>Verified amount</th><th>Attempts</th><th>Action</th></tr></thead><tbody id="orders"></tbody></table></div>
+<p id="empty">No orders yet.</p>
+<p>Simulated payments only. Approving an order replaces any previous download grant.</p>
+<label hidden id="grant">Single-use grant · expires in 10 minutes<input readonly id="result"></label>
+</section></main></body></html>

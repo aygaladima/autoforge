@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from growth.listings import combined_growth
-from production import make_production
+from production import make_production, delivery
 from production.requirements import SCHEMAS, decode_requirements
 
 ROOT = Path(__file__).parent
@@ -16,6 +16,9 @@ def application(path):
     from core import Store
     store = Store(path, combined_growth, make_production({}))
     store.integrated = True
+    store.bundle_review = delivery.enabled(store.db)
+    if store.bundle_review:
+        store.production = delivery.producer(store.db, {})
     return store
 
 
@@ -45,7 +48,7 @@ def binding(db, order, job=None):
             or row["checksum"] != seal(order, row["job"], row["payload"])):
         raise ValueError("Invalid service binding")
     fields = decode_requirements(key, row["payload"])
-    return row["job"], make_production({(order["id"], order["customer_id"], key): fields})
+    return row["job"], delivery.producer(db, {(order["id"], order["customer_id"], key): fields})
 
 
 def reports(store):

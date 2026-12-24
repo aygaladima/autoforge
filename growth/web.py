@@ -196,10 +196,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/download" and not data and session["order"]:
             oid = session["order"]
             key = next(row["offer_id"] for row in shop.store.dashboard() if row["id"] == oid)
-            ext = COPY[key][0] if key in COPY else "txt"
+            ext = shop.listings.extension(key) if shop.listings and key in COPY else "txt"
             if shop.store.integrated:
-                if not shop.store.db.execute("SELECT 1 FROM orders WHERE id=? AND customer_id=?",
-                                             (oid, self.customer["id"])).fetchone():
+                if not shop.store.db.execute(
+                        "SELECT 1 FROM artifacts WHERE oid=? AND customer=? AND ext=?",
+                        (oid, self.customer["id"], ext)).fetchone():
                     raise PermissionError()
                 return self.reply(200, shop.store.download(oid, shop.store.approve(oid), self.customer["id"]),
                                   MIME[ext], ext=ext)

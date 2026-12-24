@@ -45,7 +45,7 @@ def card(kind):
     <h2>{title} <span>→</span></h2><p>{detail}</p><strong>{price(row)}</strong></a>"""
 
 
-def render(path, token, order):
+def render(path, token, order, *, integrated=False):
     if path == "/":
         return page("Home", """<section class="hero"><div><small>01 &nbsp; / &nbsp; Digital product</small>
         <h1>From checkout<br>to <em>download.</em></h1>
@@ -113,6 +113,12 @@ def render(path, token, order):
         "/privacy": ("Privacy", "A temporary cookie links this browser to its demo order. Choices, events and orders stay in memory until shutdown. Optional demo preferences can be withdrawn at any time. No contact details or external analytics. The operator sees local review topics and aggregate totals at shutdown."),
         "/terms": ("Demo terms", "Use synthetic inputs only. Prices are examples. No purchase, service agreement or refund is created. Downloads are single use. Contact the local operator for help."),
     }
+    if integrated:
+        policies["/privacy"] = ("Privacy", "Your temporary browser cookie grants access to one order "
+                                "for up to 30 minutes. This private sandbox stores synthetic orders, "
+                                "requirements, files, support topics and activity in a local database. "
+                                "Closing the browser does not delete these records. Optional tips can "
+                                "be withdrawn in Preferences. Do not enter personal information.")
     if path in policies:
         title, body = policies[path]
         return page(title, f"<h1>{title}</h1><p>{body}</p>")

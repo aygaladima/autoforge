@@ -77,13 +77,21 @@ class Handler(BaseHTTPRequestHandler):
         self.sid = cookie.value if cookie else None
         now = time.time()
         shop.sessions = {sid: state for sid, state in shop.sessions.items() if state["expires"] > now}
-        if (shop.store.integrated and self.sid and self.sid.isascii() and len(self.sid)==32
-                and self.sid not in shop.sessions):
-            recovered = shop.store.db.execute("SELECT oid,expires FROM shop_sessions WHERE customer=? AND expires>?",
-                                              (digest(self.sid), now)).fetchone()
-            if recovered:
-                shop.sessions[self.sid] = dict(token=uid(), expires=recovered["expires"], order=recovered["oid"],
-                                               sources={}, requests=0, brief=None, preferences=Preferences())
+        if shop.store.integrated and self.sid and self.sid.isascii() and len(self.sid) == 32:
+            # Recheck even a cached order. A revoked or mismatched binding
+            # must not expose status or allow a grant to be issued.
+            cached = shop.sessions.get(self.sid)
+            if cached is None or cached["order"]:
+                recovered = shop.store.db.execute("""
+                    SELECT s.oid, s.expires FROM shop_sessions s
+                    JOIN orders o ON o.id=s.oid AND o.customer_id=s.customer
+                    WHERE s.customer=? AND s.expires>?""", (digest(self.sid), now)).fetchone()
+                if not recovered or (cached and cached["order"] != recovered["oid"]):
+                    shop.sessions.pop(self.sid, None)
+                elif cached is None:
+                    shop.sessions[self.sid] = dict(token=uid(), expires=recovered["expires"],
+                                                   order=recovered["oid"], sources={}, requests=0,
+                                                   brief=None, preferences=Preferences())
         self.new = self.sid not in shop.sessions
         if self.new:
             if self.command != "GET":
@@ -91,7 +99,7 @@ class Handler(BaseHTTPRequestHandler):
             if len(shop.sessions) >= 100:
                 return self.reply(429)
             self.sid = uid()
-            shop.sessions[self.sid] = dict(token=uid(), expires=now+1800, order=None, sources={}, requests=0, brief=None, preferences=Preferences())
+            shop.sessions[self.sid] = dict(token=uid(), expires=int(now) + 1800, order=None, sources={}, requests=0, brief=None, preferences=Preferences())
         session = shop.sessions[self.sid]
         self.customer = {"id": digest(self.sid)}
         session["requests"] += 1
@@ -132,7 +140,7 @@ class Handler(BaseHTTPRequestHandler):
             order = next((r for r in shop.store.dashboard() if r["id"] == session["order"]), None)
             if order:
                 order["title"] = shop.store.offers[order["kind"], order["offer_id"]]["title"]
-            body = render(self.path, session["token"], order)
+            body = render(self.path, session["token"], order, integrated=shop.store.integrated)
             if shop.listings:
                 if self.path == "/order" and order and order["offer_id"] in COPY:
                     body = body.replace("</main>", '<p><a href="/guide">Open the customer guide →</a></p></main>')

@@ -78,3 +78,15 @@ footer{gap:10px}
 button,.button{max-width:100%}
 }
 .receipt{max-width:580px;background:#e2eddf;padding:20px;border-radius:12px}
+.sample{max-width:580px;background:#e4eddf;border-left:4px solid #21614c;padding:18px 24px;margin:28px 0}
+.sample h2{font-size:23px;margin-bottom:4px}
+.sample ul{list-style:none;padding:0;margin:0 0 10px}
+.sample a{display:inline-block;padding:10px 0;text-decoration:underline;text-underline-offset:4px}
+.sample p{font-size:16px;margin:0}
+@media(max-width:480px){
+.sample{padding:14px}
+.receipt{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+input,select,form{min-width:0}
+}
+fieldset[disabled]{min-width:0;max-width:580px;border:0;padding:0}
+fieldset[disabled] button{background:#596b65;cursor:not-allowed}

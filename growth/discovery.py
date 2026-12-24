@@ -17,6 +17,7 @@ GUIDES = {
         3.50 by 4.00, or 87.5%. A 50% markup on a cost of 4.00 would give a price of
         6.00 and a margin of only 33.3%.</p>
         <h2>Check the next decision</h2>
+        <p><a href="/tools/price">Find the price for a target margin →</a></p>
         <p>When price is zero, margin is undefined. For a mix of products, divide total
         gross profit by total sales revenue. An average of row percentages can hide which
         products sell most.</p><p><a href="/tools">Calculate your break-even volume →</a></p>"""),

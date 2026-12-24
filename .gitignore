@@ -168,3 +168,7 @@ __pycache__/
 *.pem
 *.afb
 paystack.test
+ngn.json
+*.p12
+*.pfx
+*.crt

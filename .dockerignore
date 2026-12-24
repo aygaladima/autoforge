@@ -10,3 +10,11 @@
 !checks/exports.py
 !deploy/nginx.conf
 !requirements-linux-amd64.lock
+**/.env*
+**/*.key
+**/*.pem
+**/*.afb
+**/*.db*
+**/*.sqlite*
+**/paystack.test
+**/ngn.json

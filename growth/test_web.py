@@ -116,3 +116,14 @@ class Web(unittest.TestCase):
         self.shop.service_actions()
         self.assertIn(b"Download file", self.request("/order"))
         self.assertEqual(self.shop.growth.report(store)["paid"], 1)
+
+    def test_preferences(self):
+        self.assertIn(b"setting", self.request("/preferences"))
+        for choice in ("allow", "allow", "withdraw"):
+            self.request("/preferences", 303, dict(token=self.token("/preferences"), choice=choice))
+            self.assertEqual(b"Your pricing tip" in self.request("/preferences"), choice == "allow")
+        history = next(iter(self.shop.sessions.values()))["preferences"].history
+        self.assertEqual([r["allowed"] for r in history], [True, False])
+        self.request("/preferences", 400, dict(token=self.token("/preferences"), choice="send"))
+        self.assertFalse(self.shop.store.dashboard())
+        self.assertFalse(self.shop.queue)

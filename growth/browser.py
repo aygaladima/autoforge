@@ -9,10 +9,20 @@ from growth.web import Shop
 def check(browser, base, width, planner):
     tab = browser.new_page(viewport=dict(width=width, height=850))
     tab.set_default_timeout(6000)
-    for path in ["/", "/products", "/services", "/product", "/service", "/support",
-                 "/tools", "/faq", "/privacy", "/terms", "/checkout"]:
+    from growth.workflow import discovery_paths
+    paths = discovery_paths() if planner else ["/", "/products", "/services", "/product", "/service", "/support",
+                 "/tools", "/faq", "/privacy", "/terms", "/checkout"]
+    for path in paths + ["/preferences", "/support", "/checkout"]:
         assert tab.goto(base + path).ok
         assert tab.evaluate("document.documentElement.scrollWidth <= innerWidth"), path
+        assert tab.locator("h1").count() == 1, path
+        assert tab.locator("input:not([type=hidden]),select").evaluate_all(
+            "nodes => nodes.every(n => n.labels.length > 0)"), path
+        if path == "/":
+            tab.keyboard.press("Tab")
+            assert tab.locator(".skip").evaluate("n => n === document.activeElement")
+            tab.keyboard.press("Enter")
+            assert tab.locator("main").evaluate("n => n === document.activeElement")
     if planner:
         tab.goto(base + "/tools")
         tab.fill('[name="cost"]', "100")
@@ -21,6 +31,8 @@ def check(browser, base, width, planner):
         assert "4 sales" in tab.inner_text("main")
         tab.click("main a")
         assert "Price and profit planner" in tab.inner_text("main")
+        tab.click("button")
+        assert "Simulated total" in tab.inner_text("main")
     tab.click("button")
     tab.wait_for_url(base + "/order")
     assert "ready" in tab.inner_text("main")
@@ -46,7 +58,7 @@ if __name__ == "__main__":
         def run():
             with sync_playwright() as driver:
                 local = driver.chromium.launch(executable_path=which("chromium"))
-                for width in (375, 1280):
+                for width in (320, 375, 1280):
                     check(local, f"http://127.0.0.1:{shop.server_port}", width, combined)
                 local.close()
 

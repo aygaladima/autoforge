@@ -6,6 +6,8 @@ from xml.etree import ElementTree as ET
 
 from core import Store
 from growth.adapter import growth, sample
+from growth.discovery import GUIDES
+from growth.listings import Listings
 
 
 def opportunities(records):
@@ -63,13 +65,45 @@ def rehearsal():
         store.db.close()
 
 
+def inbound():
+    """One local draft per reviewed guide, with no traffic or orders generated."""
+    listings = Listings()
+    tracker = listings.tracker
+    drafts = []
+    try:
+        for path, (title, summary, key, label, _) in GUIDES.items():
+            kind, row = listings.rows[key]
+            cid = "guide-" + key
+            tracker.draft(dict(id=cid, kind=kind, offer_id=key, status="draft"))
+            tracker.transition(cid, "approved")
+            try:
+                preview = tracker.preview(cid)
+                drafts.append(dict(preview, title=title, summary=summary, path=path,
+                                   recommendation=label, proposed_minor=row["amount"],
+                                   currency=row["currency"], review="owner required"))
+            finally:
+                tracker.transition(cid, "draft")
+        return dict(mode="demo", drafts=drafts, history=tracker.history,
+                    report=tracker.report(listings.store))
+    finally:
+        listings.store.db.close()
+
+
+def discovery_paths():
+    from growth.listings import COPY
+    return ["/", "/products", "/services", "/product", "/service", "/tools", "/faq",
+            "/learn", *GUIDES, *("/offers/" + key for key in COPY)]
+
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("demo", "sitemap", "research"))
+    parser.add_argument("action", choices=("demo", "sitemap", "research", "inbound"))
     args = parser.parse_args()
     if args.action == "sitemap":
-        print(sitemap(["/", "/products", "/services", "/product", "/service", "/tools", "/faq"]))
+        print(sitemap(discovery_paths()))
+    elif args.action == "inbound":
+        print(json.dumps(inbound(), indent=2))
     elif args.action == "demo":
         print(json.dumps(rehearsal(), indent=2))
     else:

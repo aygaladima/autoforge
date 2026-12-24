@@ -18,19 +18,20 @@ def form(path, token, fields, label):
     <button>{label} →</button></form>"""
 
 
-def page(title, content):
+def page(title, content, description=None):
+    description = description or f"{title} in the private AutoForge sandbox. No real charges."
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
-    <meta name="description" content="Explore a sample digital download and a service brief in the private AutoForge sandbox.">
+    <meta name="description" content="{escape(description)}">
     <title>{escape(title)} · AutoForge</title><link rel="stylesheet" href="/style.css"></head>
-    <body><aside>Private demo · Sample offers only · No real charges</aside>
-    <header><a class="logo" href="/"><i></i>AutoForge</a><nav>
+    <body><a class="skip" href="#content">Skip to content</a><aside>Private demo · Sample offers only · No real charges</aside>
+    <header><a class="logo" href="/"><i></i>AutoForge</a><nav aria-label="Main">
     <a href="/products">Products</a><a href="/services">Services</a>
-    <a href="/tools">Calculator</a><a href="/support">Support</a></nav>
+    <a href="/tools">Calculator</a><a href="/learn">Guides</a><a href="/support">Support</a></nav>
     <a class="order" href="/order">My order →</a></header>
-    <main>{content}</main><footer>AutoForge &nbsp; / &nbsp; Sandbox
-    <a href="/faq">FAQ</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>
+    <main id="content" tabindex="-1">{content}</main><footer>AutoForge &nbsp; / &nbsp; Sandbox
+    <a href="/faq">FAQ</a><a href="/preferences">Preferences</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>
     </body></html>"""
 
 
@@ -74,7 +75,12 @@ def render(path, token, order):
         status = escape(order["status"])
         title = escape(order["title"])
         content = f"""<h1>My order</h1><h2>{title} · {status}</h2><p>Reference {escape(order['id'])}</p>"""
-        if status == "ready":
+        if order["verified_minor_units"] is not None:
+            amount = price(dict(amount=order["verified_minor_units"], currency=order["currency"]))
+            content += f"<p>Simulated receipt · {escape(amount)} · No real charge</p>"
+        if status == "pending":
+            content += "<p>Waiting for payment verification. Check again before retrying.</p>"
+        elif status == "ready":
             content += "<p>Simulated payment verified. Your file is ready for one download.</p>"
             content += form("/download", token, "", "Download file")
         elif status == "paid":
@@ -104,7 +110,7 @@ def render(path, token, order):
                     form(path, token, "".join(f'<label>{label}<input name="{key}" type="number" min="1" max="99999999" required></label>'
                         for key, label in [("cost", "Fixed costs in minor units"), ("margin", "Contribution in minor units")]), "Calculate"))
     policies = {
-        "/privacy": ("Privacy", "A temporary cookie links this browser to its demo order. Choices, events and orders stay in memory until shutdown. No contact details, analytics services or marketing subscriptions."),
+        "/privacy": ("Privacy", "A temporary cookie links this browser to its demo order. Choices, events and orders stay in memory until shutdown. Optional demo preferences can be withdrawn at any time. No contact details or external analytics. The operator sees local review topics and aggregate totals at shutdown."),
         "/terms": ("Demo terms", "Use synthetic inputs only. Prices are examples. No purchase, service agreement or refund is created. Downloads are single use. Contact the local operator for help."),
     }
     if path in policies:

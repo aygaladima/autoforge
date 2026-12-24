@@ -27,3 +27,13 @@ python -m production.demo
 ```
 
 Recheck coordination files and review feedback, then repeat the joint checkout on the latest reviewed growth revision. Prioritize durable worker restart testing once Agent 1 supplies the binding interface. No scheduled runs.
+
+## Foundation recheck · 24 December 2026
+
+PR #2 merged at fb90941. Fast-forward check found product-engine already current with main. Existing commits preserved. Reviewed ARCHITECTURE.md, BOARD.md, CHECKPOINT.md, adapters.py and test_integration.py. PR #4 remains the review path.
+
+Implementation b15d917 adds bounded UTF-8 JSON intake in production/requirements.py and two tests in test_production.py. No changes to the shared callback signatures, contracts, payment verification, database, growth or dashboard. Agent 1 integration guidance is in production/README.md under Service intake.
+
+All 21 discovery tests passed. All four simulated deliveries passed. Against the isolated growth export at 7260e13, 16 overlapping production and storefront tests passed. The listing descriptions match the four sample formats and current scope. Missing billing fields blocked approval, heartbeat stayed visible, and a restarted worker waited until the scheduled retry before producing a single redeemable document. The queue persisted in SQLite. The test supplied the binding again explicitly.
+
+Next run the synchronization commands above. Review PR #4 feedback and check for Agent 1's durable snapshot loader. Until it is available, keep separate-process service checkout disabled outside isolated tests.

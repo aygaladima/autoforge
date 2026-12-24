@@ -4,6 +4,7 @@ COPY requirements.txt .
 RUN --mount=type=secret,id=ca,target=/tmp/ca if [ -f /tmp/ca ]; then export PIP_CERT=/tmp/ca; fi && pip install --no-cache-dir -r requirements.txt && mkdir /data && chown 10001 /data
 COPY contracts contracts
 COPY ui ui
+COPY checks/exports.py checks/exports.py
 COPY production production
 COPY growth growth
 COPY *.py storage.sql ./

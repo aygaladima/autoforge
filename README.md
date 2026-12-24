@@ -75,3 +75,5 @@ Retries occur after 5 and 10 seconds. On the third failure, review the audit and
 ## Optional Stripe test webhook
 
 The native server enables POST /stripe-test only when STRIPE_TEST_SECRET contains a dedicated test endpoint signing secret. Keep this disabled for live credentials. Use a local Stripe test forwarder only in an authorized test account. Create a pending order via POST /orders and associate its id with metadata.order_id on a test PaymentIntent for the matching amount and currency. The handler verifies the raw body and Stripe-Signature within 300 seconds, requires test flags on both objects, accepts payment_intent.succeeded only and deduplicates by PaymentIntent ID. Keep clocks synchronized. Reconcile mismatches against test records before retrying. This is fixture-tested inbound processing only. No hosted checkout, provider API lookup, refunds, public ingress or live processing is configured.
+
+See [private deployment and release gates](RELEASE.md) for the account-based test profile and offline converter.

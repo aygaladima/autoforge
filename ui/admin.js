@@ -1,7 +1,7 @@
 const el = id => document.getElementById(id)
 let token = '', epoch = 0, timer
-async function api(url, method='GET', headers={}) {
-  const res = await fetch(url,{method,headers:{...headers,Authorization:'Bearer '+token}})
+async function api(url, method='GET', headers={},body) {
+  const res = await fetch(url,{method,body,headers:{...headers,Authorization:'Bearer '+token}})
   if (!res.ok) throw Error(res.status===403?'Access denied. Check your token.':'Request failed. Refresh and check the order.')
   return res.json()
 }
@@ -10,7 +10,15 @@ function node(tag, text) {
   n.textContent = text
   return n
 }
-function render({orders,offers,operator,health,reports}) {
+function render({orders,offers,operator,health,reports,restricted,owner,paused}) {
+  el('pause').hidden=!owner
+  el('pause').textContent=paused?'Resume operations':'Pause operations'
+  el('pause').onclick=async()=>{
+    try{
+      await api('/controls','POST',{},JSON.stringify({name:'paused',value:!paused}))
+      refresh()
+    }catch(err){el('message').textContent=err.message}
+  }
   reports.Catalogue=offers
   const view=el('view')
   if(view.options.length===1)for(const key of Object.keys(reports))view.add(new Option(key,key))
@@ -38,9 +46,9 @@ function render({orders,offers,operator,health,reports}) {
   el('login').hidden = true
   el('panel').hidden = el('exit').hidden = false
   el('role').textContent = operator ? 'OPERATOR' : 'READ ONLY'
-  el('controls').hidden = !operator
+  el('controls').hidden = !operator || restricted
   el('stats').replaceChildren()
-  for(const [name,value] of Object.entries({Orders:orders.length,Queued:health.queue,'Needs review':health.failed,Worker:health.worker?'Online':'Offline'})){
+  for(const [name,value] of Object.entries({Orders:orders.length,Queued:health.queue,'Needs review':health.failed,Alerts:health.urgent,Worker:health.worker?'Online':'Offline'})){
     const card = document.createElement('article')
     card.append(node('small',name),node('strong',value))
     el('stats').append(card)
@@ -94,10 +102,12 @@ async function act(btn,url,headers){
 }
 el('login').onsubmit=async e=>{
   e.preventDefault()
-  token=el('token').value
+  const login=el('name').value, password=el('token').value, code=el('code').value
+  token=login?'':password
   el('token').value=''
+  el('code').value=''
   try{
-    token=(await api('/session','POST')).session
+    token=(login ? await api('/login','POST',{},JSON.stringify({login,password,code})) : await api('/session','POST')).session
     refresh()
   }catch(err){token='';el('message').textContent=err.message}
 }

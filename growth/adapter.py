@@ -104,7 +104,7 @@ class Growth:
             return {"mode": "demo", "headline": "Explore " + self.offer(kind, oid)["title"],
                     "kind": kind, "offer_id": oid, "sent": False}
 
-    def checkout(self, store, kind, offer_id, source="direct", campaign=None):
+    def checkout(self, store, kind, offer_id, source="direct", campaign=None, *, fields=None, customer=None):
         from core import simulate
         from secrets import token_bytes
 
@@ -112,7 +112,7 @@ class Growth:
             raise ValueError("Unsupported checkout")
         attempt = uid()
         self.record(attempt, "checkout", kind, offer_id, source, campaign)
-        oid = simulate(store, token_bytes(32), kind, offer_id)
+        oid = simulate(store, token_bytes(32), kind, offer_id, fields, customer)
         self._orders[oid] = attempt
         return oid
 

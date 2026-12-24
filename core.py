@@ -1,5 +1,6 @@
 """Single-host AutoForge sandbox. Only trusted local code calls this API."""
 import adapters
+import artifacts
 import hashlib
 import hmac
 import json
@@ -28,13 +29,25 @@ def mock_produce(job):
     return f"AutoForge sample guide\nOrder {job['order_id']}\n".encode()
 
 
+def legacy_format(key):
+    if key in ("pricing-v1", "planner-v1"):
+        return "fods"
+    if key in ("billing-v1", "brief-v1"):
+        return "fodt"
+    return "txt"
+
+
 class Store:
     def __init__(self, path, growth=adapters.catalog, production=adapters.produce):
-        self.offers = adapters.validate_catalog(growth(SAMPLES), SCHEMAS)
+        self.integrated = False
+        records = growth(SAMPLES)
+        self.offers = adapters.validate_catalog(records, SCHEMAS)
+        self.campaigns = records["marketing_campaign"]
         self.production = production
         self.db = sqlite3.connect(path)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
+        self.db.execute("PRAGMA secure_delete=ON")
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             if self.db.execute("PRAGMA user_version").fetchone()[0] == 0:
@@ -60,11 +73,22 @@ class Store:
         if self.db.execute("PRAGMA user_version").fetchone()[0] != 2:
             raise RuntimeError("Unsupported database version")
 
+        self.db.executescript(Path(__file__).with_name("storage.sql").read_text())
+
+        with self.db:
+            if self.db.execute("INSERT OR IGNORE INTO migrations VALUES('artifact-v1')").rowcount:
+                for row in self.db.execute("""SELECT jobs.id,orders.id,customer_id,offer_id,content FROM files
+                        JOIN jobs ON production_job_id=jobs.id JOIN orders ON order_id=orders.id"""):
+                    job, oid, customer, key, data = row
+                    ext = legacy_format(key)
+                    self.db.execute("INSERT INTO artifacts VALUES(?,?,?,?,?,?,?)",
+                                    (job, oid, customer, ext, artifacts.validate(ext, data), len(data), int(time.time())))
+
     def log(self, oid, action):
         self.db.execute("INSERT INTO audit(id,order_id,action) VALUES(?,?,?)",
                         (uid(), oid, action))
 
-    def create(self, customer, kind="product", offer_id="p1"):
+    def create(self, customer, kind="product", offer_id="p1", fields=None):
         SCHEMAS["customer"].validate(customer)
         offer = self.offers[kind, offer_id]
         order = dict(id=uid(), customer_id=customer["id"], kind=kind,
@@ -73,6 +97,14 @@ class Store:
         SCHEMAS["order"].validate(order)
         with self.db:
             self.db.execute("INSERT INTO orders VALUES(?,?,?,?,?,?,?)", tuple(order.values()))
+            if self.integrated:
+                from integration import snapshot, seal, REV
+                raw = snapshot(order, fields)
+                if raw:
+                    job = uid()
+                    self.db.execute("INSERT INTO snapshots VALUES(?,?,?,?,?,1,?,?,?)",
+                        (order["id"], order["customer_id"], offer_id, job, REV, raw,
+                         seal(order, job, raw), int(time.time())))
             self.log(order["id"], "created")
         return order
 
@@ -81,50 +113,123 @@ class Store:
             raise PermissionError("Invalid provider signature")
         return self.record_verified(json.loads(raw))
 
-    def record_verified(self, event):
+    def record_verified(self, event, provider="simulation"):
         SCHEMAS["payment"].validate(event)
+        if type(event["amount"]) is not int or event["amount"] >= 2**63:
+            raise ValueError("Invalid payment amount")
         oid = event["order_id"]
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             previous = self.db.execute("SELECT * FROM payments WHERE id=?", (event["id"],)).fetchone()
             if previous and dict(previous) == event:
+                source = self.db.execute("SELECT provider FROM providers WHERE oid=?", (oid,)).fetchone()
+                if source and source[0] != provider:
+                    raise ValueError("Unrelated provider")
                 return False
             if previous or event["status"] != "verified":
                 raise ValueError("Conflicting or unsuccessful event")
+            job_id = uid()
+            if self.integrated or self.db.execute("SELECT 1 FROM snapshots WHERE oid=?", (oid,)).fetchone():
+                from integration import binding
+                order = self.db.execute("SELECT * FROM orders WHERE id=?", (oid,)).fetchone()
+                if not order:
+                    raise ValueError("Missing order")
+                bound = binding(self.db, order)
+                if bound:
+                    job_id = bound[0]
             changed = self.db.execute("""UPDATE orders SET status='paid' WHERE id=:order_id
                 AND amount=:amount AND currency=:currency AND status='pending'""", event)
             if not changed.rowcount:
                 raise ValueError("Payment mismatch or already paid")
             self.db.execute("""INSERT INTO payments VALUES
                 (:id,:order_id,:amount,:currency,:status)""", event)
-            self.db.execute("INSERT INTO jobs(id,order_id,status,attempts) VALUES(?,?,'queued',0)", (uid(), oid))
+            self.db.execute("INSERT INTO jobs(id,order_id,status,attempts) VALUES(?,?,'queued',0)", (job_id, oid))
+            self.db.execute("INSERT INTO providers VALUES(?,?)", (oid, provider))
             self.log(oid, "payment_verified")
             return True
 
-    def work(self, produce=None, *, backoff=0):
-        # Only bounded local mock work inside this transaction. A crash rolls it back.
+    def claim(self):
+        now = int(time.time())
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
-            row = self.db.execute("SELECT id,order_id,status,attempts FROM jobs WHERE status='queued' AND due<=? ORDER BY due,rowid LIMIT 1", (int(time.time()),)).fetchone()
+            for expired in self.db.execute("""SELECT jobs.* FROM jobs JOIN claims ON job=id
+                    WHERE until<=? AND status='running'""", (now,)).fetchall():
+                failed = expired["attempts"] >= 3
+                self.db.execute("UPDATE jobs SET status=? WHERE id=?",
+                                ("failed" if failed else "queued", expired["id"]))
+                if failed:
+                    self.db.execute("UPDATE orders SET status='exception' WHERE id=?", (expired["order_id"],))
+                self.log(expired["order_id"], "worker_expired")
+            self.db.execute("DELETE FROM claims WHERE until<=?", (now,))
+            row = self.db.execute("""SELECT id,order_id,status,attempts FROM jobs
+                WHERE status='queued' AND due<=? ORDER BY due,rowid LIMIT 1""", (now,)).fetchone()
             if not row:
-                return False
+                return None
             job = dict(row, status="running", attempts=row["attempts"] + 1)
             SCHEMAS["production_job"].validate(job)
-            oid = job["order_id"]
+            owner = uid()
+            self.db.execute("UPDATE jobs SET attempts=?,status='running' WHERE id=?", (job["attempts"], job["id"]))
+            self.db.execute("INSERT INTO claims VALUES(?,?,?)", (job["id"], owner, now+120))
+            return job, owner
+
+    def prepare(self, job, produce):
+        order = dict(self.db.execute("SELECT * FROM orders WHERE id=?", (job["order_id"],)).fetchone())
+        if order["status"] != "paid":
+            raise ValueError("Unpaid")
+        adapter = self.production
+        if self.integrated or self.db.execute("SELECT 1 FROM snapshots WHERE oid=?", (order["id"],)).fetchone():
+            from integration import binding
+            bound = binding(self.db, order, job["id"])
+            if bound:
+                adapter = bound[1]
+            if produce is not None:
+                raise ValueError("Cannot override integrated production")
+        if produce is not None:
+            result = adapters.produce(job, order)[0], produce(job.copy())
+            if result[1] != mock_produce(job):
+                raise ValueError("Unexpected demo artifact")
+        else:
+            result = adapter(job.copy(), order.copy())
+        if len(result) == 3:
+            record, data, envelope = result
+            SCHEMAS["deliverable"].validate(record)
+            ext = envelope["format"]
+            if (type(envelope["version"]) is not int or record["quality"] != "passed" or record["production_job_id"] != job["id"]
+                    or envelope != dict(version=1, order_id=order["id"], customer_id=order["customer_id"],
+                                        format=ext, mime=artifacts.MIME[ext])):
+                raise ValueError("Artifact binding mismatch")
+        else:
+            record, data = adapters.validate_output(result, job, order, SCHEMAS["deliverable"])
+            ext = legacy_format(order["offer_id"])
+        return record, data, ext, artifacts.validate(ext, data), order["customer_id"]
+
+    def work(self, produce=None, *, backoff=0):
+        claim = self.claim()
+        if not claim:
+            return False
+        job, owner = claim
+        oid = job["order_id"]
+        try:
+            output = self.prepare(job, produce)
+        except Exception:
+            output = None
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            if not self.db.execute("DELETE FROM claims WHERE job=? AND owner=? AND until>?",
+                                   (job["id"], owner, int(time.time()))).rowcount:
+                return False
             try:
-                order = dict(self.db.execute("SELECT * FROM orders WHERE id=?", (oid,)).fetchone())
-                if produce is not None:
-                    result = adapters.produce(job, order)[0], produce(job.copy())
-                    if result[1] != mock_produce(job):
-                        raise ValueError("Unexpected demo artifact")
-                else:
-                    result = self.production(job.copy(), order.copy())
-                    if self.production is adapters.produce and result != adapters.produce(job, order):
-                        raise ValueError("Unexpected demo artifact")
-                record, data = adapters.validate_output(result, job, order, SCHEMAS["deliverable"])
+                if output is None:
+                    raise ValueError()
+                record, data, ext, sha, customer = output
+                self.db.execute("SAVEPOINT artifact")
                 self.db.execute("INSERT INTO files VALUES(?,?,'passed',?,NULL,NULL)",
                                 (record["id"], job["id"], data))
-            except Exception:
+                self.db.execute("INSERT INTO artifacts VALUES(?,?,?,?,?,?,?)",
+                                (job["id"], oid, customer, ext, sha, len(data), int(time.time())))
+            except (ValueError, sqlite3.IntegrityError):
+                if output is not None:
+                    self.db.execute("ROLLBACK TO artifact")
                 failed = job["attempts"] >= 3
                 state = "failed" if failed else "queued"
                 if failed:
@@ -135,8 +240,7 @@ class Store:
                 state = "complete"
                 self.log(oid, "quality_passed")
             due = int(time.time()) + backoff * 2 ** (job["attempts"] - 1) if state == "queued" else 0
-            self.db.execute("UPDATE jobs SET attempts=?,status=?,due=? WHERE id=?",
-                            (job["attempts"], state, due, job["id"]))
+            self.db.execute("UPDATE jobs SET status=?,due=? WHERE id=?", (state, due, job["id"]))
             return True
 
     def requeue(self, oid):
@@ -158,13 +262,39 @@ class Store:
             self.log(oid, "grant_issued")
         return token
 
-    def download(self, oid, token):
+    def recover(self, oid):
+        with self.db:
+            if not self.db.execute("""UPDATE orders SET status='ready' WHERE id=? AND status='delivered'
+                AND id IN (SELECT oid FROM artifacts)""", (oid,)).rowcount:
+                raise ValueError("Cannot recover")
+            self.log(oid, "operator_reopened")
+
+    def purge(self, cutoff):
+        if not 0 < cutoff <= time.time():
+            raise ValueError("Future cutoff")
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            self.db.execute("DELETE FROM shop_sessions WHERE expires<=?", (int(time.time()),))
+            for row in self.db.execute("""SELECT oid,job FROM artifacts JOIN orders ON orders.id=oid
+                    WHERE created<? AND status='delivered'""", (cutoff,)).fetchall():
+                self.db.execute("DELETE FROM snapshots WHERE oid=?", (row["oid"],))
+                self.db.execute("DELETE FROM files WHERE production_job_id=?", (row["job"],))
+                self.db.execute("DELETE FROM artifacts WHERE job=?", (row["job"],))
+                self.log(row["oid"], "purged")
+
+    def download(self, oid, token, customer=None):
         with self.db:
             row = self.db.execute("""UPDATE files SET token_hash=NULL WHERE token_hash=?
                 AND expires>? AND production_job_id IN (SELECT id FROM jobs WHERE order_id=?)
                 RETURNING content""", (digest(token), int(time.time()), oid)).fetchone()
             if not row:
                 raise PermissionError("Invalid grant")
+            meta = self.db.execute("""SELECT a.* FROM artifacts a JOIN orders o ON a.oid=o.id
+                    JOIN jobs j ON j.id=a.job AND j.order_id=o.id
+                    WHERE a.oid=? AND a.customer=o.customer_id AND o.status='ready'""", (oid,)).fetchone()
+            if (not meta or customer is not None and customer != meta["customer"]
+                    or len(row[0]) != meta["bytes"] or hashlib.sha256(row[0]).hexdigest() != meta["sha"]):
+                raise PermissionError("Invalid artifact")
             self.db.execute("UPDATE orders SET status='delivered' WHERE id=?", (oid,))
             self.log(oid, "delivered")
             return row[0]
@@ -187,8 +317,8 @@ class Store:
             LEFT JOIN jobs ON jobs.order_id=orders.id ORDER BY orders.rowid DESC""")]
 
 
-def simulate(store, key, kind="product", offer_id="p1"):
-    order = store.create(SAMPLES["customer"], kind, offer_id)
+def simulate(store, key, kind="product", offer_id="p1", fields=None, customer=None):
+    order = store.create(customer or SAMPLES["customer"], kind, offer_id, fields)
     raw = json.dumps(dict(SAMPLES["payment"], id=uid(), amount=order["amount"], currency=order["currency"], order_id=order["id"])).encode()
     store.webhook(raw, hmac.digest(key, raw, "sha256").hex(), key)
     return order["id"]

@@ -10,7 +10,31 @@ function node(tag, text) {
   n.textContent = text
   return n
 }
-function render({orders,offers,operator,health}) {
+function render({orders,offers,operator,health,reports}) {
+  reports.Catalogue=offers
+  const view=el('view')
+  if(view.options.length===1)for(const key of Object.keys(reports))view.add(new Option(key,key))
+  view.onchange=()=>{
+    const rows=reports[view.value]
+    el('orderView').hidden=!!rows
+    el('records').hidden=!rows
+    if(!rows)return
+    const table=node('table','')
+    if(rows.length) {
+      const headings=Object.keys(rows[0])
+      const header=node('tr','')
+      header.append(...headings.map(h=>node('th',h.replaceAll('_',' '))))
+      table.append(header)
+      for(const row of rows){
+        const tr=node('tr','')
+        tr.append(...headings.map(h=>node('td',row[h]??'—')))
+        table.append(tr)
+      }
+    }
+    el('records').replaceChildren(rows.length?table:node('p','No records yet.'))
+  }
+  view.onchange()
+  offers=offers.filter(o=>o.kind==='product'||o.id==='s1')
   el('login').hidden = true
   el('panel').hidden = el('exit').hidden = false
   el('role').textContent = operator ? 'OPERATOR' : 'READ ONLY'
@@ -33,10 +57,11 @@ function render({orders,offers,operator,health}) {
     const id=node('td',o.id.slice(0,10))
     id.title=o.id
     tr.append(id,node('td',o.kind+' / '+o.offer_id),cell,node('td',o.currency?o.verified_minor_units+' '+o.currency+' minor units':'—'),node('td',o.attempts??'—'),action)
-    if(operator && ['ready','exception'].includes(o.status)){
+    if(operator && ['ready','exception','delivered'].includes(o.status)){
       const ready=o.status==='ready'
-      const btn=node('button',ready?'Approve':'Retry')
-      btn.onclick=()=>act(btn,(ready?'/approve/':'/retry/')+o.id)
+      const delivered=o.status==='delivered'
+      const btn=node('button',ready?'Approve':delivered?'Reopen':'Retry')
+      btn.onclick=()=>act(btn,(ready?'/approve/':delivered?'/recover/':'/retry/')+o.id)
       action.append(btn)
     }
     el('orders').append(tr)
@@ -51,7 +76,7 @@ async function refresh(){
     render(data)
     el('message').textContent=''
     timer=setTimeout(refresh,10000)
-  } catch(err){if(current===epoch)el('message').textContent=err.message}
+  } catch(err){if(current===epoch){if(!el('panel').hidden&&err.message.startsWith('Access denied'))location.reload();else el('message').textContent=err.message}}
 }
 async function act(btn,url,headers){
   btn.disabled=true
@@ -67,13 +92,20 @@ async function act(btn,url,headers){
   }catch(err){el('message').textContent=err.message}
   finally{btn.disabled=false}
 }
-el('login').onsubmit=e=>{
+el('login').onsubmit=async e=>{
   e.preventDefault()
   token=el('token').value
   el('token').value=''
-  refresh()
+  try{
+    token=(await api('/session','POST')).session
+    refresh()
+  }catch(err){token='';el('message').textContent=err.message}
 }
-el('exit').onclick=()=>{token='';epoch++;clearTimeout(timer);location.reload()}
+el('exit').onclick=async()=>{
+  epoch++
+  clearTimeout(timer)
+  try{await api('/logout','POST')}finally{token='';location.reload()}
+}
 el('refresh').onclick=refresh
 el('create').onclick=()=>{
   const [kind,id]=JSON.parse(el('offers').value)

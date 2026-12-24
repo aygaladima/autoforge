@@ -159,3 +159,6 @@ vite.config.ts.timestamp-*
 __pycache__/
 *.db*
 .venv/
+
+*.backup
+*.sqlite*

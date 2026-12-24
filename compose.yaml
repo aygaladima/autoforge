@@ -2,6 +2,7 @@ x-runtime: &runtime
   image: autoforge-sandbox:local
   restart: unless-stopped
   read_only: true
+  init: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
   volumes: ["state:/data"]
@@ -17,6 +18,17 @@ services:
     ports: ["127.0.0.1:8080:8080"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/admin',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+  shop:
+    <<: *runtime
+    command: ["python", "app.py", "shop"]
+    environment:
+      BIND: "0.0.0.0"
+    ports: ["127.0.0.1:8090:8090"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/style.css',timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 3

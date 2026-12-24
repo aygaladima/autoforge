@@ -3,3 +3,7 @@
 !ui/
 !requirements.txt
 !*.py
+!production/
+!growth/
+!storage.sql
+**/__pycache__

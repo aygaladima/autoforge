@@ -1,4 +1,4 @@
-"""Offline review exports from validated v1 jobs. Never run inside Store.work."""
+"""Validated v1 exports for offline review and the isolated conversion child."""
 from io import BytesIO
 from math import isclose
 import os
@@ -14,6 +14,7 @@ from . import INDEX, make_production
 from .render import STYLES
 
 ROOT = Path(__file__).parent
+REVIEWED_OFFICE = "26.8.3.1"
 
 
 def require(condition, message):
@@ -38,7 +39,7 @@ def office_parts(data):
                     ".." not in name.split("/") and "\\" not in name, "Unexpected Office part")
             root = ET.fromstring(archive.read(name))
             if name.endswith(".rels"):
-                require(all(rel.get("TargetMode") != "External" for rel in root),
+                require(all(rel.get("TargetMode", "Internal").lower() == "internal" for rel in root),
                         "External link in Office export")
             parts[name] = root
     for tag in ("creator", "lastModifiedBy"):
@@ -59,6 +60,8 @@ def check_sheet(parts, source):
     strings = ["".join(si.itertext()) for si in parts["xl/sharedStrings.xml"]]
     cells = {c.get("r"): c for c in sheet.findall(".//{*}c")}
     require(len(cells) == len(sheet.findall(".//{*}c")), "Duplicate cell")
+    require(all(c.get("t", "n") in ("n", "s") and c.find("{*}is") is None
+                for c in cells.values()), "Unexpected planner cell type")
     populated = {ref for ref, cell in cells.items() if cell.find("{*}v") is not None}
     rows = source.findall(".//{*}table-row")
     formulas = {"E12": "SUM(E6:E11)"}
@@ -91,13 +94,14 @@ def check_sheet(parts, source):
             populated.remove(ref)
             target = cells[ref]
             raw = target.findtext("{*}v")
-            if target.get("t") == "s":
+            numeric = cell.get("{urn:oasis:names:tc:opendocument:xmlns:office:1.0}value")
+            if numeric is None:
+                require(target.get("t") == "s", "Expected a label")
                 require(0 <= int(raw) < len(strings), "Invalid label index")
                 require(compact(strings[int(raw)]) == compact("".join(value.itertext())),
                         "Changed planner text")
             else:
-                require(isclose(float(raw), float(cell.get(
-                    "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}value"))),
+                require(target.get("t", "n") == "n" and isclose(float(raw), float(numeric)),
                     "Changed numeric cell")
     require(not populated, "Unexpected planner values")
 
@@ -124,6 +128,10 @@ def convert(path, extension):
     folder = path.parent
     env = dict(os.environ, HOME=str(folder), XDG_CACHE_HOME=str(folder / "cache"),
                TMPDIR=str(folder), LC_ALL="C.UTF-8")
+    if extension in ("xlsx", "docx"):
+        version = subprocess.check_output(["soffice", "--version"], env=env, text=True, timeout=15)
+        require(version.split()[:2] == ["LibreOffice", REVIEWED_OFFICE],
+                "Revalidate the Office converter version before export")
     subprocess.run(["soffice", "-env:UserInstallation=" + (folder / "profile").as_uri(),
                     "--headless", "--convert-to", extension, "--outdir", str(folder), str(path)],
                    check=True, timeout=120, capture_output=True, env=env)

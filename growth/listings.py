@@ -68,18 +68,12 @@ class Listings:
                 self.tracker.add(kind, row)
                 self.rows[key] = kind, row.copy()
 
-    def extension(self, key):
-        if getattr(self.store, "bundle_review", False):
-            return "zip"
-        return COPY[key][0]
-
     def cards(self, category):
         cards = []
         for key, (kind, row) in self.rows.items():
             if category and category != kind:
                 continue
-            _, summary, _ = COPY[key]
-            ext = self.extension(key)
+            ext, summary, _ = COPY[key]
             cards.append(f"""<a class="card {kind}" href="/offers/{key}">
             <small>{kind} · .{ext}</small><h2>{escape(row['title'])} →</h2>
             <p>{summary}</p><strong>{price(row)}</strong></a>""")
@@ -103,12 +97,6 @@ class Listings:
             fields = f'<label>Sample {name}<select name="{name}">{options(choices)}</select></label>'
         title = escape(row["title"])
         app = "Calc" if ext == "fods" else "Writer"
-        label = "Flat OpenDocument"
-        if self.extension(key) == "zip":
-            office = "XLSX" if ext == "fods" else "DOCX"
-            label = f"ZIP with {ext.upper()}, {office}, PDF and instructions"
-        description = (label if self.extension(key) == "zip" else
-                       f"Your download is an editable .{ext} file. PDF, Office conversions and ZIP files are excluded.")
         schema = "Product" if kind == "product" else "Service"
         previews = "".join(f'<li><a href="/samples/{name}.pdf">{label} (PDF)</a></li>'
                            for name, label in PREVIEWS[key])
@@ -118,12 +106,13 @@ class Listings:
                         '<fieldset disabled><legend>Checkout unavailable</legend>' + checkout + '</fieldset>')
         return page(row["title"], f"""<article itemscope itemtype="https://schema.org/{schema}">
         <a href="/{kind}s">← All {kind}s</a><br>
-        <small>{kind} · {label}</small><h1 itemprop="name">{title}</h1>
+        <small>{kind} · Flat OpenDocument</small><h1 itemprop="name">{title}</h1>
         <h2>{summary}</h2><p itemprop="description">{scope}</p>
         <p>Requires a .{ext} editor such as LibreOffice {app}. Use synthetic data only.</p>
         <section class="sample"><h2>Sample preview</h2><ul>{previews}</ul>
-        <p>These examples use fixed sample data. {description}</p></section>
-        <h2>Demo checkout · {price(row)}</h2><p>One .{self.extension(key)} file, one download, one order per session. No payment details or real charge. Check your selection before placing the order.</p>
+        <p>These examples use fixed sample data. Your download is an editable .{ext} file.
+        PDF, Office conversions and ZIP files are excluded.</p></section>
+        <h2>Demo checkout · {price(row)}</h2><p>One .{ext} file, one download, one order per session. No payment details or real charge. Check your selection before placing the order.</p>
         {checkout}<p><a href="/terms">Read demo terms</a></p></article>""", summary + " " + scope)
 
     def requirements(self, key, data):
@@ -146,7 +135,7 @@ class Listings:
         choice = "".join(f"<dt>Sample {name}</dt><dd>{escape(value)}</dd>" for name, value in data.items())
         return page("Review selection", f"""<small>Demo checkout</small><h1>Review selection</h1>
         <h2>{escape(offer['title'])}</h2><dl class="receipt">{choice}
-        <dt>Format</dt><dd>.{self.extension(key)}</dd><dt>Simulated total</dt><dd>{price(offer)}</dd></dl>
+        <dt>Format</dt><dd>.{COPY[key][0]}</dd><dt>Simulated total</dt><dd>{price(offer)}</dd></dl>
         <p>No charge or external payment. One download in this browser session.
         Check the file type and any sample choices before confirming.</p>
         {form('/confirm', token, '', 'Place demo order')}

@@ -19,16 +19,16 @@ Check names, references, dates and scope. Confirm the acceptance criteria with y
 
 ## Proposed customer licence
 
-Subject to approval, one purchasing business may edit, print and back up the files for internal use and share completed briefs, quotations and invoices with its clients. Do not resell or redistribute the templates. Keep a private backup. PDFs may embed font subsets for viewing. No standalone fonts or software are included.
+Subject to approval, one purchasing business may edit, print and back up the files for internal use and share completed briefs, quotations and invoices with its clients. Do not resell or redistribute the templates. Keep a private backup. No software or installable fonts are bundled. PDFs may embed font subsets.
 
 ## Choose your file
 
-The order confirmation specifies either one editable OpenDocument or a ZIP. If you received a review ZIP, extract it into a new private folder first. The ZIP includes this guide and three versions of the same order.
+The sandbox storefront supplies one editable OpenDocument. A separate private test order may specify one Office file, one PDF or a ZIP. Check the format on your order. If you received a review ZIP, extract it into a new private folder first. The ZIP includes this guide and three versions of the same order.
 
 - Planner.fods or Document.fodt is the editable original. Keep this copy unchanged.
 - Planner.xlsx or Document.docx is an editable conversion for compatible Office software. Open one version and use it as your working copy. Edits do not sync between files.
 - The PDF shows the values at export time. Check the order reference and document type before using it. Export a fresh PDF after making edits.
 
-Check the sample planner by changing notebook units from 20 to 30 in a copy. Gross profit should rise from 70.00 to 105.00 and the total from 366.00 to 401.00. Undo the change before entering your own figures.
+Check the sample planner by changing the first row’s units from 20 to 30 in a copy. Gross profit should rise from 70.00 to 105.00 and the total from 366.00 to 401.00. Undo the change before entering your own figures.
 
 If the order reference is wrong, a file is missing, or an application requests macros, stop and contact the seller with the order reference only. No macros are required. Keep private documents out of public support messages.

@@ -125,8 +125,6 @@ class Store:
                     self.db.execute("INSERT INTO snapshots VALUES(?,?,?,?,?,1,?,?,?)",
                         (order["id"], order["customer_id"], offer_id, job, REV, raw,
                          seal(order, job, raw), int(time.time())))
-            if getattr(self, "bundle_review", False) and offer_id not in ("p1", "s1"):
-                output = "zip"
             if output:
                 from production import INDEX
                 office = "xlsx" if legacy_format(offer_id) == "fods" else "docx"

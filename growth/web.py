@@ -229,7 +229,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/download" and not data and session["order"]:
             oid = session["order"]
             key = next(row["offer_id"] for row in shop.store.dashboard() if row["id"] == oid)
-            ext = shop.listings.extension(key) if shop.listings and key in COPY else "txt"
+            ext = COPY[key][0] if key in COPY else "txt"
             if shop.store.integrated:
                 if not shop.store.db.execute(
                         "SELECT 1 FROM artifacts WHERE oid=? AND customer=? AND ext=?",

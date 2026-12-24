@@ -278,7 +278,7 @@ if __name__ == "__main__":
         raise SystemExit("Private database cannot run in demo mode")
     if mode == "private":
         with store.db:
-            if store.bundle_review or store.db.execute("SELECT 1 FROM shop_sessions").fetchone():
+            if store.db.execute("SELECT 1 FROM shop_sessions").fetchone():
                 raise SystemExit("Use a dedicated private volume")
             store.db.execute("INSERT OR IGNORE INTO migrations VALUES('private-v1')")
         key = access.secret("PAYSTACK") if any(os.getenv("PAYSTACK_"+cur+"_TEST")=="confirmed"

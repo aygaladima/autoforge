@@ -1,5 +1,7 @@
 """Test the integrated shop, durable Core queue and independent converter worker."""
 from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPConnection
+from http.server import HTTPServer
 from io import BytesIO
 import json
 import os
@@ -13,14 +15,16 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
+import access
+from app import handler
 import artifacts
-from core import simulate
+from core import SAMPLES
 from growth import test_web
 from growth.web import Shop
 from integration import application, seal
-from production import delivery, render
+from production import render
 from production.demo import EXAMPLES
-from production.exports import check_document, check_sheet, check_printed_text, office_parts
+from production.exports import check_document, check_sheet, check_printed_text, office_parts, check_pdf
 from xml.etree import ElementTree as ET
 
 
@@ -29,8 +33,7 @@ import os, sys, time
 from unittest.mock import patch
 from integration import application
 worker = application(sys.argv[1])
-worker.prepare = lambda *args: os._exit(73)
-worker.commercial = worker.prepare
+worker.prepare = worker.commercial = lambda *args: os._exit(73)
 with patch('time.time', return_value=time.time()-121):
     worker.tick()
 """
@@ -64,21 +67,18 @@ class Delivery(unittest.TestCase):
         result = subprocess.run([sys.executable, "-c", code, str(self.path)], timeout=110)
         self.assertEqual(result.returncode, expected)
 
-    def journey(self, bundle):
-        if bundle:
-            delivery.initialize(self.path)
+    def test_flat_restart(self):
         for key, choice in CASES:
             with self.subTest(offer=key, choice=choice):
                 self.cookie = ""
-                fields = dict(EXAMPLES[key], **choice) if choice else {}
-                if choice.get("type") == "Invoice":
-                    fields["reference"] = "I-017"
                 sheet = key in ("planner-v1", "pricing-v1")
-                flat = "fods" if sheet else "fodt"
-                ext = "zip" if bundle else flat
+                ext = "fods" if sheet else "fodt"
                 path = "/offers/" + key
                 with Shop(0, True, application(self.path)) as self.shop:
                     self.shop.timeout = 3
+                    fields = self.shop.listings.requirements(key, choice) or {}
+                    for name, value in choice.items():
+                        self.assertEqual(fields[name], value)
                     page = self.request(path)
                     self.assertIn(f"One .{ext} file".encode(), page)
                     review = self.request(path, data=dict(token=self.token(path), **choice))
@@ -104,16 +104,7 @@ class Delivery(unittest.TestCase):
                     self.assertEqual(artifacts.validate(ext, data), meta["sha"])
                     self.request("/download", 400, dict(token=self.token("/checkout")))
                     expected = render.render(oid, key, fields)
-                    if bundle:
-                        with ZipFile(BytesIO(data)) as z:
-                            stem = "Planner" if sheet else "Document"
-                            self.assertIsNone(z.testzip())
-                            self.assertEqual(z.read(stem + "." + flat), expected)
-                            parts = office_parts(z.read(stem + (".xlsx" if sheet else ".docx")))
-                            (check_sheet if sheet else check_document)(parts, ET.fromstring(expected))
-                            self.assertTrue(z.read(stem + ".pdf").startswith(b"%PDF-"))
-                    else:
-                        self.assertEqual(data, expected)
+                    self.assertEqual(data, expected)
 
     def test_printed_line_wrap(self):
         check_printed_text("Invo\nice\nTotal   USD 50.00", "Invoice Total USD 50.00")
@@ -122,24 +113,14 @@ class Delivery(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_printed_text(value, "Invoice Total USD 50.00")
 
-    def test_flat_restart(self):
-        self.journey(False)
-
-    @unittest.skipUnless(os.getenv("AUTOFORGE_BUNDLE_TESTS") == "1", "Requires pinned converter")
-    def test_bundle_restart(self):
-        self.journey(True)
-
     def test_invalid_snapshots_block_every_service(self):
-        delivery.initialize(self.path)
-        with self.assertRaises(FileExistsError):
-            delivery.initialize(self.path)
         store = application(self.path)
         self.addCleanup(store.db.close)
         db = store.db
         for key, fields in EXAMPLES.items():
             for fault in ("missing", "invalid", "customer", "job", "offer", "payload"):
                 with self.subTest(key=key, fault=fault):
-                    oid = simulate(store, b"x"*32, "service", key, fields)
+                    oid = self.enqueue(store, key, fields, "zip")
                     order = db.execute("SELECT * FROM orders WHERE id=?", (oid,)).fetchone()
                     snapshot = dict(db.execute("SELECT * FROM snapshots WHERE oid=?", (oid,)).fetchone())
                     with db:
@@ -165,68 +146,127 @@ class Delivery(unittest.TestCase):
         for table in ("files", "artifacts"):
             self.assertEqual(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0)
 
-    def test_failed_conversion_never_substitutes_flat_output(self):
-        delivery.initialize(self.path)
+    def enqueue(self, store, key, fields, fmt):
+        kind = "service" if key in EXAMPLES else "product"
+        order = store.create({"id": "review-buyer"}, kind, key, fields, output=fmt)
+        return self.pay(store, order)
+
+    def pay(self, store, order):
+        oid = order["id"]
+        receipt = dict(SAMPLES["payment"], id=oid, order_id=oid, amount=order["amount"])
+        self.assertTrue(store.record_verified(receipt))
+        return oid
+
+    def api_request(self, method, path, auth, status, body=None, **headers):
+        def send():
+            conn = HTTPConnection(*self.api.server_address, timeout=10)
+            try:
+                conn.request(method, path, body, {"Authorization": auth, **headers})
+                response = conn.getresponse()
+                raw = response.read()
+                self.assertEqual(response.status, status)
+                self.assertEqual(response.getheader("Cache-Control"), "no-store")
+                return response.headers, raw
+            finally:
+                conn.close()
+
+        result = self.pool.submit(send)
+        self.api.handle_request()
+        return result.result()
+
+    def run_until(self, done, timeout=180):
+        with subprocess.Popen([sys.executable, "app.py", "worker"],
+                              env=dict(os.environ, DB=str(self.path))) as worker:
+            try:
+                end = time.monotonic() + timeout
+                while not done():
+                    self.assertIsNone(worker.poll())
+                    self.assertLess(time.monotonic(), end, "Worker timed out")
+                    time.sleep(0.1)
+            finally:
+                worker.terminate()
+                worker.wait(timeout=10)
+
+    @unittest.skipUnless(os.getenv("AUTOFORGE_EXPORT_TESTS") == "1", "Requires LibreOffice")
+    def test_commercial_restart(self):
         store = application(self.path)
         self.addCleanup(store.db.close)
-        oid = simulate(store, b"x"*32, "service", "brief-v1", EXAMPLES["brief-v1"])
-        with patch("conversion.run", side_effect=ValueError):
-            for _ in range(3):
-                self.assertTrue(store.work())
-        with self.assertRaises(ValueError):
-            store.approve(oid)
-        self.assertFalse(store.db.execute("SELECT * FROM files").fetchall())
-
-    @unittest.skipUnless(os.getenv("AUTOFORGE_REAL_LEASE") == "1", "Waits for real worker leases")
-    def test_unmodified_worker_recovers_without_payload(self):
-        delivery.initialize(self.path)
-        store = application(self.path)
+        self.api = self.enterContext(HTTPServer(("127.0.0.1", 0),
+            handler(store, "a"*32, "b"*32, restricted=True)))
+        self.api.timeout = 10
+        buyers = []
+        for name in ("review-one", "review-two"):
+            password = "synthetic-review-password"
+            access.enroll(store.db, name, "customer", password)
+            buyers.append("Bearer " + access.login(store.db, name, password))
         expected = {}
-        try:
-            for key, data in [
-                ("pricing-v1", None),
-                ("planner-v1", dict(business="Review Supply", currency="EUR")),
-                ("billing-v1", dict(type="Invoice", quantity=19, unit_minor=302, reference="INV-811")),
-                ("billing-v1", dict(type="Quotation", quantity=14, unit_minor=1234, reference="Q-818")),
-                ("brief-v1", dict(deadline="2027-04-01", title="Review Project")),
-            ]:
-                fields = dict(EXAMPLES[key], **data) if data else None
-                kind = "service" if fields else "product"
-                oid = simulate(store, b"r"*32, kind, key, fields)
-                expected[oid] = render.render(oid, key, fields or {})
-        finally:
-            store.db.close()
+        for index, (key, choice) in enumerate(CASES):
+            buyer = buyers[index % 2]
+            fields = None
+            if choice:
+                fields = dict(EXAMPLES[key], **choice, business="River Press")
+                if key == "billing-v1":
+                    fields.update(reference="Review-77", quantity=7, unit_minor=819)
+            office = "xlsx" if key in ("pricing-v1", "planner-v1") else "docx"
+            for fmt in ("zip", office, "pdf"):
+                headers = {"X-Kind": "service" if choice else "product",
+                           "X-Offer": key, "X-Format": fmt}
+                body = json.dumps(fields).encode() if fields else None
+                _, raw = self.api_request("POST", "/orders", buyer, 201, body, **headers)
+                oid = self.pay(store, json.loads(raw))
+                expected[oid] = buyer, fmt, office, render.render(oid, key, fields or {})
+        # Hold the paid queue while stopping the first real worker.
+        with store.db:
+            store.db.execute("INSERT OR REPLACE INTO controls(name,value) VALUES('paused','1')")
+        self.run_until(lambda: store.health()["worker"])
+        with store.db:
+            store.db.execute("DELETE FROM controls WHERE name='paused'")
+        self.assertTrue(store.health()["queue"])
+        self.run_worker(CRASH, 73)
+        self.run_until(lambda: all(r["status"] in ("ready", "exception") for r in store.dashboard()))
+        self.assertEqual(sorted(r["attempts"] for r in store.dashboard()), [1]*14 + [2])
+        for oid, (buyer, fmt, office, original) in expected.items():
+            with self.subTest(oid=oid, fmt=fmt):
+                token = store.approve(oid)
+                path = "/download/" + oid
+                grant = {"X-Grant": token}
+                if fmt == "zip":
+                    other = buyers[1 - buyers.index(buyer)]
+                    self.api_request("GET", path, other, 403, **grant)
+                headers, data = self.api_request("GET", path, buyer, 200, **grant)
+                self.assertEqual(headers["Content-Type"], artifacts.MIME[fmt])
+                self.assertEqual(headers["Content-Disposition"], f'attachment; filename="autoforge.{fmt}"')
+                self.assertEqual(int(headers["Content-Length"]), len(data))
+                self.assertEqual(headers["X-Artifact-SHA256"], artifacts.validate(fmt, data))
+                if fmt == "zip":
+                    self.api_request("GET", path, buyer, 403, **grant)
+                meta = store.db.execute("SELECT * FROM artifacts WHERE oid=?", (oid,)).fetchone()
+                self.assertEqual((meta["ext"], meta["sha"]), (fmt, artifacts.validate(fmt, data)))
+                self.check_files(fmt, office, original, data)
+                # Operator recovery must reuse the original artifact, including ZIP metadata.
+                store.recover(oid)
+                replacement = {"X-Grant": store.approve(oid)}
+                _, recovered = self.api_request("GET", path, buyer, 200, **replacement)
+                self.assertEqual(recovered, data)
+                self.assertEqual(store.db.execute(
+                    "SELECT count(*) FROM artifacts WHERE oid=?", (oid,)).fetchone()[0], 1)
 
-        # Lose the process after claiming the queue. No clock patches, DB edits
-        # or replacement fields are provided to the actual app.py worker.
-        self.run_worker("""
-import os, sys
-from integration import application
-store = application(sys.argv[1])
-while store.claim():
-    pass
-os._exit(73)
-""", 73)
-        api = application(self.path)
-        self.addCleanup(api.db.close)
-        self.assertEqual(api.db.execute("SELECT count(*) FROM claims").fetchone()[0], 5)
-        worker = subprocess.Popen([sys.executable, "app.py", "worker"],
-                                  env=dict(os.environ, DB=str(self.path)))
-        try:
-            deadline = time.monotonic() + 600
-            while any(r["status"] == "paid" for r in api.dashboard()):
-                self.assertIsNone(worker.poll())
-                self.assertLess(time.monotonic(), deadline)
-                time.sleep(1)
-            for row in api.dashboard():
-                self.assertEqual((row["status"], row["attempts"]), ("ready", 2))
-                oid = row["id"]
-                data = api.download(oid, api.approve(oid))
-                artifacts.validate("zip", data)
-                with ZipFile(BytesIO(data)) as z:
-                    source = next(name for name in z.namelist() if name.endswith((".fodt", ".fods")))
-                    self.assertEqual(z.read(source), expected.pop(oid))
-            self.assertFalse(expected)
-        finally:
-            worker.terminate()
-            worker.wait(timeout=10)
+    def check_files(self, fmt, office, original, data):
+        source = ET.fromstring(original)
+        sheet = office == "xlsx"
+        if fmt == "zip":
+            stem, ext = ("Planner", "fods") if sheet else ("Document", "fodt")
+            with ZipFile(BytesIO(data)) as archive:
+                self.assertIsNone(archive.testzip())
+                self.assertCountEqual(archive.namelist(),
+                                      [stem+"."+e for e in (ext, office, "pdf")] + ["Start here.txt"])
+                self.assertEqual(archive.read(stem+"."+ext), original)
+                self.assertEqual(archive.read("Start here.txt"), Path("production/GUIDE.md").read_bytes())
+                for kind in (office, "pdf"):
+                    self.check_files(kind, office, original, archive.read(stem+"."+kind))
+        elif fmt == "pdf":
+            path = self.path.with_suffix(".pdf")
+            path.write_bytes(data)
+            check_pdf(path, source)
+        else:
+            (check_sheet if sheet else check_document)(office_parts(data), source)

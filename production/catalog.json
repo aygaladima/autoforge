@@ -1,0 +1,10 @@
+{
+  "product": [
+    {"id":"pricing-v1","title":"Price and profit planner","currency":"USD","amount":700}
+  ],
+  "service": [
+    {"id":"planner-v1","title":"Personalized pricing planner","currency":"USD","amount":1200},
+    {"id":"brief-v1","title":"Editable project brief","currency":"USD","amount":900},
+    {"id":"billing-v1","title":"Single-item quotation or invoice","currency":"USD","amount":600}
+  ]
+}

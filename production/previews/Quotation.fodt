@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+ office:mimetype="application/vnd.oasis.opendocument.text" office:version="1.3">
+ <office:styles>
+    <style:style style:name="Tag" style:family="paragraph">
+      <style:paragraph-properties fo:margin-top="0.16in" fo:keep-together="always"/>
+      <style:text-properties fo:font-family="Liberation Sans" fo:font-size="11pt"
+        fo:color="#096959" fo:font-weight="bold"/>
+    </style:style>
+    <style:style style:name="Title" style:family="paragraph">
+      <style:paragraph-properties fo:margin-top="0.16in" fo:keep-together="always"/>
+      <style:text-properties fo:font-family="Liberation Sans" fo:font-size="28pt"
+        fo:color="#000000" fo:font-weight="bold"/>
+    </style:style>
+    <style:style style:name="Total" style:family="paragraph">
+      <style:paragraph-properties fo:margin-top="0.16in" fo:keep-together="always"/>
+      <style:text-properties fo:font-family="Liberation Sans" fo:font-size="18pt"
+        fo:color="#133148" fo:font-weight="bold"/>
+    </style:style>
+    <style:style style:name="Body" style:family="paragraph">
+      <style:paragraph-properties fo:margin-top="0.16in" fo:keep-together="always"/>
+      <style:text-properties fo:font-family="Liberation Sans" fo:font-size="12pt"
+        fo:color="#133148" fo:font-weight="normal"/>
+    </style:style>
+    <style:style style:name="Small" style:family="paragraph">
+      <style:paragraph-properties fo:margin-top="0.16in" fo:keep-together="always"/>
+      <style:text-properties fo:font-family="Liberation Sans" fo:font-size="9pt"
+        fo:color="#455965" fo:font-weight="normal"/>
+    </style:style></office:styles>
+ <office:body><office:text><text:p text:style-name="Tag">Sample Paper Co</text:p>
+<text:p text:style-name="Title">Quotation</text:p>
+<text:p text:style-name="Body">For Example Gallery    /    Ref Q-017</text:p>
+<text:p text:style-name="Body">Issued 2027-01-02    /    Valid through 2027-01-31</text:p>
+<text:p text:style-name="Tag">Description</text:p>
+<text:p text:style-name="Body">A4 art print on recycled paper</text:p>
+<text:p text:style-name="Tag">Quantity and unit price</text:p>
+<text:p text:style-name="Body">12 × USD 12.75</text:p>
+<text:p text:style-name="Tag">Calculated total</text:p>
+<text:p text:style-name="Total">USD 153.00</text:p>
+<text:p text:style-name="Small">No tax, discounts or fees added.</text:p>
+<text:p text:style-name="Tag">Notes</text:p>
+<text:p text:style-name="Body">Collection at the studio by appointment.</text:p>
+<text:p text:style-name="Small">Order DEMO </text:p></office:text></office:body>
+</office:document>

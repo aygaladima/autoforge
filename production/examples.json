@@ -1,0 +1,19 @@
+{
+  "planner-v1": {
+    "business":"Sample Paper Co", "currency":"NGN",
+    "items":["A5 pad","Mini print","Gift card","Label","Diary","Wall art"]
+  },
+  "brief-v1": {
+    "business":"Sample Paper Co", "client":"Example Gallery", "reference":"B-012",
+    "title":"Spring print collection", "objective":"Prepare a set of three prints for the gallery shop.",
+    "scope":"Supply three A4 designs and one colour proof per design.",
+    "acceptance":"The gallery signs off on colour and crop before printing.",
+    "deadline":"2027-03-01", "note":"Frame selection is outside this brief."
+  },
+  "billing-v1": {
+    "business":"Sample Paper Co", "client":"Example Gallery", "reference":"Q-017",
+    "type":"Quotation", "issued":"2027-01-02", "until":"2027-01-31",
+    "description":"A4 art print on recycled paper", "currency":"USD",
+    "quantity":12, "unit_minor":1275, "note":"Collection at the studio by appointment."
+  }
+}

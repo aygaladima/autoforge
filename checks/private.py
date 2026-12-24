@@ -67,6 +67,9 @@ for name in ['alice','bob']:
 """
         compose("exec","-T","api","python","-",data=provision.encode())
         request("/admin",expected=404)
+        assert b"Customer studio" in request("/")
+        assert b"catalogue" in request("/shop.js")
+        request("/catalogue",expected=403)
         request("/admin",admin=True,no_cert=True,expected=400)
         def login(name,staff=False):
             return request("/login",dict(login=name,password=pwd,code=pyotp.TOTP(seed).now() if staff else ""),
@@ -74,6 +77,8 @@ for name in ['alice','bob']:
         owner = login("owner",True)
         alice = login("alice")
         bob = login("bob")
+        assert len(request("/catalogue",session=alice)["offers"])==4
+        request("/controls",{"name":"auto.pricing-v1","value":True},session=alice,expected=404)
         request("/overview",admin=True,session=alice,expected=403)
         request("/my-orders",session=owner,expected=403)
         request("/controls",{"name":"paused","value":True},admin=True,session=owner)
@@ -100,6 +105,7 @@ s.record_verified(dict(id='synthetic',order_id={oid!r},amount=700,currency='USD'
             time.sleep(2)
         assert row["status"]=="ready",row["status"]
         token=request("/approve/"+oid,{},session=owner,admin=True)["token"]
+        request("/download/"+oid,{},session=alice,expected=403)
         grant={"X-Grant":token}
         request("/download/"+oid,session=bob,headers=grant,expected=403)
         data=request("/download/"+oid,session=alice,headers=grant)

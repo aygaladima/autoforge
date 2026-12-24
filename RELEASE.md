@@ -1,4 +1,4 @@
-# Phase 3 private release checklist
+# Phase 4 private release checklist
 
 This is a pre-production build. Only the synthetic sandbox and the isolated, account-based test deployment are authorized. Use one trusted Linux machine, local disk and a private network. Neither path needs ChatGPT, an AI subscription or a hosted scheduler. Never expose the sandbox listeners on ports 8080 or 8090. Do not connect the two profiles to the same volume.
 
@@ -12,6 +12,9 @@ python3 -m venv .venv
 python -m pip install -r requirements.txt
 python -m unittest discover -v
 python -m unittest growth.check_listings -v
+python checks/customer.py
+python checks/browser.py
+python -m growth.private_journey
 docker build -t autoforge-sandbox:local .
 docker build -f Dockerfile.worker -t autoforge-worker:local .
 docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=256m --cap-drop ALL -e PYTHONPATH=/app autoforge-worker:local python checks/exports.py
@@ -39,6 +42,16 @@ docker compose -f compose.private.yaml exec worker python app.py health
 
 Use the same access.py command with disable and the login to revoke all its sessions. Staff sign in on the client-certificate listener at https://HOST:9443/admin with login, password and current code. Never grant direct network access to the API. It trusts the proxy headers in this profile. Nginx on 8443 permits only customer and test payment routes. A separate 9443 listener requires a staff certificate. Rotate by provisioning replacement keys, certificates and accounts and retiring old accounts. Re-enroll authenticators before retiring their encryption key.
 
+### Customer and owner setup
+
+1. Use the private customer listener at `https://HOST:8443/`. No extra asset build is required. Sign in with a provisioned customer account. Choose an offer, format and checkout currency. Enter synthetic requirements. Confirm the quoted amount. Under My orders check that exactly one pending order appears. A document currency field only labels document contents.
+2. Each selection has a random request key. A retry of the same submission returns the original order. After a page reload or uncertain response, refresh My orders before starting a new selection. API clients should reuse the same 32 lowercase hex characters in `Idempotency-Key` for a retry. Reuse with different data fails. Clients omitting this header retain the old v1 behavior.
+3. Payment testing is disabled by default. Never enter card details on AutoForge. After separate test authorization, use the hosted test checkout and refresh the order. Only independently verified test receipts qualify for automatic delivery. A browser redirect cannot release a file.
+4. On the staff listener, sign in as owner and open **Automatic delivery settings**. Each offer defaults to manual approval. Review the existing ready queue, recipient identities and ticket history before enabling any offer. The change applies to eligible existing orders too. Require manual approval to turn it back off. Keep all switches off for any unapproved business activity.
+5. Refresh My orders and choose Download once. The buyer must be signed in. At redemption the server locks the order, checks the approved offer, customer, first completed attempt, checkout provider, verified amount and currency, holds, quality and artifact digest. Redemption and the audit event commit together. No automatic grant is stored. A retry, reopened order, earlier grant, support history or unsupported receipt requires staff review. A security incident holds the customer's orders. A dispute or sensitive issue holds that order. Urgent holds invalidate outstanding grants. Resolve tickets after review and issue fresh manual grants as appropriate. Reopening never regenerates the file.
+6. Monitor worker health, ticket severity and provider exceptions. Test emergency pause and recovery before accepting any traffic. A restore clears automatic approvals and disables accounts. Inspect the restored queue and re-enroll the owner before resuming. Automated delivery requires new approval.
+7. The optional Growth desk at /store in [Growth onboarding](growth/OWNER.md) is a separate fixed-sample rehearsal. Keep that overlay off the private customized service instance. The standalone discovery and shop demo stays on a separate disposable database. Never use its simulation routes to pay private orders.
+
 ## Operator controls and workflow
 
 |Control|Action and effect|
@@ -59,7 +72,7 @@ Send JSON to POST /login with login, password and code when enrolled. Use the re
 
 1. As a customer submit POST /orders with X-Kind product or service, X-Offer set to a reviewed ID, and optional X-Format. Supply an empty body for pricing-v1. For services supply the closed JSON fields documented in production/README.md. Use synthetic data only. XLSX applies to pricing-v1 and planner-v1. DOCX applies to brief-v1 and billing-v1. PDF and ZIP work for all four. Lowercase extension names are required. Omit X-Format for the original editable format.
 2. GET /my-orders shows only the caller's orders. POST /support accepts id and a supported topic such as Download failure. Use the private test payment path only after authorization. The disposable test script injects its own receipt in an isolated volume. The private API has no simulation endpoint.
-3. After verified payment and quality checks, an operator approves the order and passes the ten-minute grant to the verified recipient through an authorized secure channel. GET /download/ORDER_ID requires both the customer's own session and the X-Grant header. The response carries X-Artifact-SHA256. Interrupted downloads require operator review and Reopen. The customer interface here is an API. The standalone growth storefront remains a synthetic demonstration.
+3. For manual delivery after verified payment and quality checks, an operator approves the order and passes the ten-minute grant to the verified recipient through an authorized secure channel. GET /download/ORDER_ID requires both the customer's own session and the X-Grant header. The response carries X-Artifact-SHA256. Interrupted downloads require operator review and Reopen. The private storefront uses this API. For eligible automatic orders POST /download/ORDER_ID with the customer session instead. The response is single-use in either case.
 
 ## Payments and Nigerian merchant checks
 
@@ -70,6 +83,14 @@ The [Paystack OpenAPI source](https://github.com/PaystackOSS/openapi/blob/e12cea
 Before enabling test transport, verify current Nigerian business registration and identity requirements, permitted product category, settlement account, USD acceptance and settlement eligibility, cross-border restrictions, charges, disputes and refunds directly with Paystack. No account was inspected. Only after owner authorization and confirmed USD test access, mount paystack.test externally and add -f deploy/paystack-test.yaml after the private Compose file. Never configure a live key. The default local endpoint cannot receive public provider callbacks. Approve an isolated test forwarding route separately.
 
 POST /checkout takes the customer's pending order id and email. Server-side initialization reserves the reference before sending. Uncertain responses require reconciliation, never a blind duplicate initialization. POST /paystack-test authenticates raw events, verifies success with the provider and checks reference, test domain, amount, currency and prior processing. Staff POST /reconcile accepts id. A mismatched or unresolved payment requires review. No live refunds or chargeback automation.
+
+### Nigerian merchant and pricing gates
+
+The owner supplied the following [business categories](https://support.paystack.com/en/articles/2123970), [eligibility](https://support.paystack.com/en/articles/2128898), [activation](https://support.paystack.com/en/articles/2130690), [business requirements](https://support.paystack.com/en/articles/2130306), [payment verification](https://paystack.com/docs/payments/verify-payments/) and [settlement](https://support.paystack.com/en/articles/2129922) references. The owner's research identifies Starter and Registered businesses in Nigeria. Starter requirements include identity verification, BVN, matching personal bank details and business owner information. Nigerian USD payouts require a Zenith Bank USD domiciliary account under the supplied guidance. Verify current terms and the specific merchant account with Paystack. Never enter identity or banking documents in this application.
+
+- USD remains available at the original four catalogue prices. No exchange rate or NGN default exists. Only after approval, provision an external ngn.json object mapping approved offer IDs to positive integer kobo amounts. Omit unpriced offers. Use `-f deploy/ngn-prices.yaml` with the private Compose file to mount the identical approved file in API and worker. Use absolute paths for native installations. Duplicate keys, unknown offers and invalid amounts fail closed. Keep the file stable until pending orders settle and fulfil. A changed price requires manual review. Preserve the exact price file with the release backup.
+- The private catalogue is available after login at GET /catalogue. Submit X-Currency and X-Expected-Amount for NGN. The server validates the quote, freezes amount and currency on the order and checks the receipt against them. No USD amount is translated into NGN.
+- Only after **separate provider test authorization**, use the external test key and explicitly selected currency overlay. USD uses deploy/paystack-test.yaml. NGN requires both deploy/ngn-prices.yaml and deploy/ngn-test.yaml. Omit both test overlays for normal private rehearsals. Never expose the sandbox or forward callbacks without separate authorization. Test merchant currency access, webhook retries, refund and dispute handling before any commercial decision. Provider dispute notifications are not automatically ingested. Operators must record incidents and pause intake when necessary.
 
 ## Encrypted recovery
 
@@ -102,3 +123,17 @@ No zero-cost public production host was verified. Domain renewal, redundant stor
 - [ ] Review pending integration changes, complete dependency and security review, configure trusted certificates and approve identity, support, retention and recovery procedures.
 - [ ] Confirm Nigerian merchant eligibility and run authorized provider tests including callbacks and reconciliation. All recorded payment tests use synthetic data.
 - [ ] Obtain separate owner authorization before any public deployment, campaign, catalogue publication or live payment work.
+
+## Repeat the extended verification
+
+Use the matching worker image built above. This command runs without network, builds fresh synthetic review bundles, verifies the generated checksums and runs the optional tests. Allow time for the real 120-second lease to expire. Keep the owner archive separate. This rehearsal cannot attest to the contents of a different archive.
+
+```sh
+docker run --rm --network none --read-only --cap-drop ALL \
+  --tmpfs /tmp:rw,nosuid,nodev,size=256m \
+  -e AUTOFORGE_EXPORT_TESTS=1 -e AUTOFORGE_REAL_LEASE=1 \
+  -e AUTOFORGE_REVIEW_DIR=/tmp/reviews autoforge-worker:local \
+  sh -ec 'python -m production.review /tmp/reviews && python -m unittest -v test_bundle_review test_production_delivery.Delivery.test_commercial_restart test_production_exports.OfficeRoundTrip test_production_exports.ExportChecks.test_review_bundles'
+```
+
+Run browser exercises sequentially with loopback ports free. The private journey uses a fake transport in an isolated process. The standard storefront exercise in checks/storefront.py uses the shop, serve and worker commands on a separate disposable sandbox database with the same revision. Confirm that a disabled payment mode never offers checkout. Keep API and worker on the same image pair, review logs for failed jobs, and test staff incident response and off-host backup recovery before approving any public service.

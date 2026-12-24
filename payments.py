@@ -60,9 +60,13 @@ def initialize(store, oid, customer, email, secret, *, transport=None):
         store.db.execute("BEGIN IMMEDIATE")
         store.active()
         order = store.db.execute("""SELECT * FROM orders WHERE id=? AND customer_id=?
-            AND status='pending' AND currency='USD'""", (oid,customer)).fetchone()
+            AND status='pending' AND currency IN ('USD','NGN')""", (oid,customer)).fetchone()
         if not order:
             raise PermissionError()
+        if order["currency"] == "NGN":
+            from pricing import prices
+            if prices().get(order["offer_id"]) != order["amount"]:
+                raise ValueError("NGN price needs review")
         if not store.db.execute("INSERT OR IGNORE INTO checkout VALUES(?, 'paystack-test', 'initializing')",
                                 (oid,)).rowcount:
             raise ValueError("Reconcile existing reference")

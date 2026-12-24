@@ -31,6 +31,7 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
 
     if paystack and (not restricted or not paystack.startswith("sk_test_")):
         raise ValueError("Paystack requires isolated test mode")
+    modes = [cur for cur in ("USD","NGN") if paystack and os.getenv("PAYSTACK_"+cur+"_TEST")=="confirmed"]
     sessions = {}
     failures = {}
 
@@ -80,6 +81,10 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                     self.send_response(204)
                     self.end_headers()
                     return
+                if restricted and self.command == "GET" and self.path in ("/", "/shop.js", "/shop.css"):
+                    name, mime = {"/": ("shop.html","text/html"), "/shop.js": ("shop.js","text/javascript"),
+                                  "/shop.css": ("shop.css","text/css")}[self.path]
+                    return self.asset(name, mime)
                 if route == ("GET", "/admin"):
                     return self.asset("index.html", "text/html")
                 if route == ("GET", "/admin.js"):
@@ -88,11 +93,11 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                     return self.asset("admin.css", "text/css")
                 if len([t for t in failures.get(addr, []) if now-t < 60]) >= 12:
                     return self.reply(429, {})
-                if route == ("POST", "/login"):
+                if restricted and route == ("POST", "/login"):
                     data = json.loads(self.raw())
                     token = access.login(store.db, data["login"],data["password"],data.get("code",""),addr,customer_only)
                     return self.reply(200, {"session":token})
-                actor = access.identify(store.db, auth)
+                actor = access.identify(store.db, auth) if restricted else None
                 if actor and customer_only and actor["role"] != "customer":
                     raise PermissionError()
                 if actor and route == ("POST", "/logout"):
@@ -120,7 +125,8 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                     applied = store.webhook(self.rfile.read(size),
                                             self.headers.get("X-Signature", ""), key.encode())
                     return self.reply(200, {"applied": applied})
-                if self.command == "GET" and self.path.startswith("/download/"):
+                automatic = restricted and self.command == "POST"
+                if (self.command == "GET" or automatic) and self.path.startswith("/download/"):
                     if not auth.startswith("Bearer "):
                         raise PermissionError()
                     meta = store.db.execute("SELECT ext,sha FROM artifacts WHERE oid=?", (self.path[10:],)).fetchone()
@@ -130,7 +136,8 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                     if restricted:
                         if not actor or actor["role"] != "customer":
                             raise PermissionError()
-                        data = store.download(self.path[10:],self.headers.get("X-Grant",""),actor["id"])
+                        data = store.download(self.path[10:],self.headers.get("X-Grant",""),actor["id"],
+                                              automatic=automatic)
                     else:
                         data = store.download(self.path[10:], auth[7:])
                     if ext == "txt":
@@ -155,12 +162,22 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                     if route == ("POST","/support"):
                         data = json.loads(self.raw())
                         return self.reply(201, {"ticket": operations.ticket(store,actor,data["id"],data["topic"])})
+                    if route == ("GET","/catalogue"):
+                        return self.reply(200, operations.catalogue(store,modes))
                     if route == ("GET","/my-orders"):
-                        rows = store.db.execute("""SELECT id,offer_id,status,amount,currency FROM orders
-                            WHERE customer_id=? ORDER BY rowid DESC LIMIT 100""",(actor["id"],))
-                        return self.reply(200, [dict(row) for row in rows])
+                        rows = store.db.execute("""SELECT o.id,o.offer_id,o.status,o.amount,o.currency,
+                            c.state AS checkout,coalesce(a.ext,f.format) AS format FROM orders o
+                            LEFT JOIN checkout c ON c.oid=o.id LEFT JOIN artifacts a ON a.oid=o.id
+                            LEFT JOIN output_format f ON f.oid=o.id
+                            WHERE o.customer_id=? ORDER BY o.rowid DESC LIMIT 100""",(actor["id"],))
+                        return self.reply(200, [dict(row,automatic=row["status"]=="ready" and
+                            operations.releasable(store,row["id"],actor["id"])) for row in rows])
                     if route == ("POST","/checkout") and paystack:
                         data = json.loads(self.raw())
+                        owned = store.db.execute("SELECT currency FROM orders WHERE id=? AND customer_id=?",
+                                                 (data["id"],actor["id"])).fetchone()
+                        if not owned or owned[0] not in modes:
+                            raise PermissionError()
                         url = payments.initialize(store,data["id"],actor["id"],data["email"],paystack)
                         return self.reply(200, {"url":url})
                     if route != ("POST","/orders"):
@@ -214,8 +231,16 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                     who = actor["id"] if customer else uid()
                     if restricted and not customer:
                         raise PermissionError()
+                    for header in ("X-Currency","X-Expected-Amount","X-Format","X-Offer","X-Kind","Idempotency-Key"):
+                        if len(self.headers.get_all(header, [])) > 1:
+                            raise ValueError("Ambiguous order headers")
+                    currency = self.headers.get("X-Currency","USD") if restricted else "USD"
+                    expected = self.headers.get("X-Expected-Amount")
+                    if currency == "NGN" and not expected:
+                        raise ValueError("Confirm the quoted amount")
                     return self.reply(201, store.create({"id": who}, kind, offer, fields,
-                                                        output=self.headers.get("X-Format")))
+                                                        output=self.headers.get("X-Format"), currency=currency, expected=expected,
+                                                        request_key=self.headers.get("Idempotency-Key")))
                 if self.command == "POST" and self.path.startswith("/recover/"):
                     store.recover(self.path[9:])
                     return self.reply(200, {})
@@ -252,8 +277,16 @@ if __name__ == "__main__":
     os.umask(0o077)
     store = application(os.getenv("DB", "sandbox.db"))
     mode = sys.argv[1]
+    if mode in ("shop","serve","demo") and store.db.execute(
+            "SELECT 1 FROM accounts UNION ALL SELECT 1 FROM migrations WHERE name='private-v1'").fetchone():
+        raise SystemExit("Private database cannot run in demo mode")
     if mode == "private":
-        key = access.secret("PAYSTACK") if os.getenv("PAYSTACK_USD_TEST") == "confirmed" else None
+        with store.db:
+            if store.db.execute("SELECT 1 FROM shop_sessions").fetchone():
+                raise SystemExit("Use a dedicated private volume")
+            store.db.execute("INSERT OR IGNORE INTO migrations VALUES('private-v1')")
+        key = access.secret("PAYSTACK") if any(os.getenv("PAYSTACK_"+cur+"_TEST")=="confirmed"
+                                               for cur in ("USD","NGN")) else None
         api = handler(store, secrets.token_hex(32), secrets.token_hex(32), restricted=True, paystack=key)
         HTTPServer((os.getenv("BIND", "127.0.0.1"),8080), api).serve_forever()
     elif mode == "shop":

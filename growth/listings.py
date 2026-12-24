@@ -17,7 +17,7 @@ COPY = {
                  "Review a synthetic print project with an objective, scope, acceptance criteria "
                  "and deadline. Choose a sample timeline."),
     "billing-v1": ("fodt", "Prepare a single-item quotation or invoice.",
-                   "The example calculates a total for 12 prints at USD 12.75 each. "
+                   "The sample shows USD 153.00 for 12 prints at USD 12.75 each. Recalculate manually after edits. "
                    "Taxes, discounts and fees are excluded. No document is sent."),
 }
 
@@ -40,6 +40,14 @@ def combined_growth(samples):
     if seen != set(COPY):
         raise ValueError("Incomplete production catalogue")
     return records
+
+
+PREVIEWS = {
+    "pricing-v1": [("pricing-v1", "USD planner · 366.00 gross profit")],
+    "planner-v1": [("planner-v1", "Sample Paper Co · NGN")],
+    "brief-v1": [("brief-v1", "Print project · 1 March 2027")],
+    "billing-v1": [("quotation", "Quotation Q-017"), ("invoice", "Invoice I-017")],
+}
 
 
 class Listings:
@@ -80,7 +88,7 @@ class Listings:
             return "deadline", ("2027-03-01", "2027-04-01")
         return None, ()
 
-    def detail(self, key, token):
+    def detail(self, key, token, ordered=False):
         kind, row = self.rows[key]
         ext, summary, scope = COPY[key]
         name, choices = self.choices(key)
@@ -90,13 +98,22 @@ class Listings:
         title = escape(row["title"])
         app = "Calc" if ext == "fods" else "Writer"
         schema = "Product" if kind == "product" else "Service"
+        previews = "".join(f'<li><a href="/samples/{name}.pdf">{label} (PDF)</a></li>'
+                           for name, label in PREVIEWS[key])
+        checkout = form('/offers/' + key, token, fields, 'Review selection')
+        if ordered:
+            checkout = ('<p>You already placed an order in this session. <a href="/order">View my order →</a></p>'
+                        '<fieldset disabled><legend>Checkout unavailable</legend>' + checkout + '</fieldset>')
         return page(row["title"], f"""<article itemscope itemtype="https://schema.org/{schema}">
         <a href="/{kind}s">← All {kind}s</a><br>
         <small>{kind} · Flat OpenDocument</small><h1 itemprop="name">{title}</h1>
         <h2>{summary}</h2><p itemprop="description">{scope}</p>
         <p>Requires a .{ext} editor such as LibreOffice {app}. Use synthetic data only.</p>
+        <section class="sample"><h2>Sample preview</h2><ul>{previews}</ul>
+        <p>These examples use fixed sample data. Your download is an editable .{ext} file.
+        PDF, Office conversions and ZIP files are excluded.</p></section>
         <h2>Demo checkout · {price(row)}</h2><p>One .{ext} file, one download, one order per session. No payment details or real charge. Check your selection before placing the order.</p>
-        {form('/offers/' + key, token, fields, 'Review selection')}<p><a href="/terms">Read demo terms</a></p></article>""", summary + " " + scope)
+        {checkout}<p><a href="/terms">Read demo terms</a></p></article>""", summary + " " + scope)
 
     def requirements(self, key, data):
         name, choices = self.choices(key)
@@ -104,6 +121,8 @@ class Listings:
             if set(data) != {name} or data[name] not in choices:
                 raise ValueError
             fields = dict(self.examples[key], **data)
+            if key == "billing-v1" and fields["type"] == "Invoice":
+                fields["reference"] = "I-017"
             self.validate(key, fields)
         elif data:
             raise ValueError
@@ -118,7 +137,7 @@ class Listings:
         <h2>{escape(offer['title'])}</h2><dl class="receipt">{choice}
         <dt>Format</dt><dd>.{COPY[key][0]}</dd><dt>Simulated total</dt><dd>{price(offer)}</dd></dl>
         <p>No charge or external payment. One download in this browser session.
-        Check the file type and any sample choices before confirming.</p>
+        Check the file type and any sample choices before confirming. Save the file before editing. If the connection drops, check <a href="/order">My order</a> before trying again.</p>
         {form('/confirm', token, '', 'Place demo order')}
         <p><a href="/offers/{key}">Change selection</a> · <a href="/terms">Demo terms</a></p>""")
 

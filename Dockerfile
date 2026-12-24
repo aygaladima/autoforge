@@ -5,6 +5,7 @@ RUN --mount=type=secret,id=ca,target=/tmp/ca if [ -f /tmp/ca ]; then export PIP_
 COPY contracts contracts
 COPY ui ui
 COPY checks/exports.py checks/exports.py
+COPY deploy/nginx.conf deploy/nginx.conf
 COPY production production
 COPY growth growth
 COPY *.py storage.sql ./

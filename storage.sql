@@ -21,4 +21,5 @@ CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY, account TEXT REFERENC
 CREATE TABLE IF NOT EXISTS throttles(bucket TEXT PRIMARY KEY, starts INTEGER, hits INTEGER);
 CREATE TABLE IF NOT EXISTS checkout(oid TEXT PRIMARY KEY REFERENCES orders, provider TEXT, state TEXT);
 CREATE TABLE IF NOT EXISTS tickets(id TEXT PRIMARY KEY,oid TEXT REFERENCES orders,topic TEXT,priority TEXT,created INTEGER,resolved_by TEXT REFERENCES accounts);
+CREATE TABLE IF NOT EXISTS order_requests(customer TEXT NOT NULL, request_key TEXT NOT NULL, fingerprint TEXT NOT NULL, oid TEXT UNIQUE REFERENCES orders, PRIMARY KEY(customer,request_key));
 COMMIT;

@@ -13,7 +13,9 @@ from growth.consent import Preferences
 from growth.discovery import GUIDES, catalogue, learn
 from growth.support import REQUIREMENTS, enquire
 from growth.views import page, render, service_confirmation
-from growth.listings import COPY, Listings
+from growth.listings import COPY, PREVIEWS, Listings
+from growth.outreach import referral_enabled
+from growth.tools import margin_form, margin_result
 
 
 class Shop(HTTPServer):
@@ -59,7 +61,8 @@ class Handler(BaseHTTPRequestHandler):
         if getattr(self, "new", False):
             self.send_header("Set-Cookie", f"demo={self.sid}; HttpOnly; SameSite=Strict; Path=/")
         if isinstance(body, bytes):
-            self.send_header("Content-Disposition", f'attachment; filename="autoforge.{ext}"')
+            prefix = "autoforge-sample" if self.path.startswith("/samples/") else "autoforge"
+            self.send_header("Content-Disposition", f'attachment; filename="{prefix}.{ext}"')
         self.end_headers()
         self.wfile.write(body if isinstance(body, bytes) else body.encode())
 
@@ -77,13 +80,21 @@ class Handler(BaseHTTPRequestHandler):
         self.sid = cookie.value if cookie else None
         now = time.time()
         shop.sessions = {sid: state for sid, state in shop.sessions.items() if state["expires"] > now}
-        if (shop.store.integrated and self.sid and self.sid.isascii() and len(self.sid)==32
-                and self.sid not in shop.sessions):
-            recovered = shop.store.db.execute("SELECT oid,expires FROM shop_sessions WHERE customer=? AND expires>?",
-                                              (digest(self.sid), now)).fetchone()
-            if recovered:
-                shop.sessions[self.sid] = dict(token=uid(), expires=recovered["expires"], order=recovered["oid"],
-                                               sources={}, requests=0, brief=None, preferences=Preferences())
+        if shop.store.integrated and self.sid and self.sid.isascii() and len(self.sid) == 32:
+            # Recheck even a cached order. A revoked or mismatched binding
+            # must not expose status or allow a grant to be issued.
+            cached = shop.sessions.get(self.sid)
+            if cached is None or cached["order"]:
+                recovered = shop.store.db.execute("""
+                    SELECT s.oid, s.expires FROM shop_sessions s
+                    JOIN orders o ON o.id=s.oid AND o.customer_id=s.customer
+                    WHERE s.customer=? AND s.expires>?""", (digest(self.sid), now)).fetchone()
+                if not recovered or (cached and cached["order"] != recovered["oid"]):
+                    shop.sessions.pop(self.sid, None)
+                elif cached is None:
+                    shop.sessions[self.sid] = dict(token=uid(), expires=recovered["expires"],
+                                                   order=recovered["oid"], sources={}, requests=0,
+                                                   brief=None, preferences=Preferences())
         self.new = self.sid not in shop.sessions
         if self.new:
             if self.command != "GET":
@@ -91,7 +102,7 @@ class Handler(BaseHTTPRequestHandler):
             if len(shop.sessions) >= 100:
                 return self.reply(429)
             self.sid = uid()
-            shop.sessions[self.sid] = dict(token=uid(), expires=now+1800, order=None, sources={}, requests=0, brief=None, preferences=Preferences())
+            shop.sessions[self.sid] = dict(token=uid(), expires=int(now) + 1800, order=None, sources={}, requests=0, brief=None, preferences=Preferences())
         session = shop.sessions[self.sid]
         self.customer = {"id": digest(self.sid)}
         session["requests"] += 1
@@ -100,12 +111,18 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.command == "POST":
                 return self.submit(session)
+            if self.path == "/tools/price":
+                return self.reply(200, margin_form(session["token"]))
             if self.path == "/preferences":
                 return self.reply(200, session["preferences"].render(session["token"]))
             if self.path == "/learn" or self.path in GUIDES:
                 return self.reply(200, learn(self.path, bool(shop.listings)))
             route, _, query = self.path.partition("?")
             source = {"from=calculator": "calculator", "from=guide": "guide"}.get(query, "direct")
+            if query == "ref=demo-studio" and route.startswith("/offers/"):
+                self.path = route
+                if referral_enabled(route.removeprefix("/offers/")):
+                    source = "referral"
             if source != "direct" and (route == "/product" or route.startswith("/offers/")):
                 self.path = route
             if self.path in ("/", "/product", "/service"):
@@ -119,6 +136,23 @@ class Handler(BaseHTTPRequestHandler):
                                    "service" if service else "product", key, source)
             if shop.listings and self.path in ("/", "/products", "/services"):
                 return self.reply(200, catalogue(self.path, shop.listings))
+            if shop.listings and self.path.startswith("/samples/"):
+                import production
+                name = self.path.removeprefix("/samples/")
+                if name not in {key + ".pdf" for rows in PREVIEWS.values() for key, _ in rows}:
+                    raise LookupError
+                sample = Path(production.__file__).parent / "previews" / name
+                if not sample.is_file():
+                    raise LookupError
+                payload = sample.read_bytes()
+                key = next(k for k, rows in PREVIEWS.items()
+                           if any(name == slug + ".pdf" for slug, _ in rows))
+                kind, _ = shop.listings.rows[key]
+                source = session["sources"].get(key, "direct")
+                if source == "referral" and not referral_enabled(key):
+                    source = "direct"
+                shop.growth.record(uid(), "preview", kind, key, source)
+                return self.reply(200, payload, MIME["pdf"], ext="pdf")
             if shop.listings and self.path == "/guide":
                 import production
                 guide = Path(production.__file__).with_name("GUIDE.md")
@@ -128,20 +162,24 @@ class Handler(BaseHTTPRequestHandler):
                 kind, _ = shop.listings.rows[key]
                 session["sources"][key] = source
                 shop.growth.record(uid(), "view", kind, key, source)
-                return self.reply(200, shop.listings.detail(key, session["token"]))
+                return self.reply(200, shop.listings.detail(key, session["token"], bool(session["order"])))
             order = next((r for r in shop.store.dashboard() if r["id"] == session["order"]), None)
             if order:
                 order["title"] = shop.store.offers[order["kind"], order["offer_id"]]["title"]
-            body = render(self.path, session["token"], order)
+            body = render(self.path, session["token"], order, integrated=shop.store.integrated)
             if shop.listings:
                 if self.path == "/order" and order and order["offer_id"] in COPY:
                     body = body.replace("</main>", '<p><a href="/guide">Open the customer guide →</a></p></main>')
                 elif self.path == "/tools":
                     body = body.replace("</main>", '<a href="/offers/pricing-v1?from=calculator">Compare item margins →</a></main>')
             return self.reply(200, body)
+        except Error:
+            return self.reply(503, page("Temporarily unavailable", "<h1>Check your order</h1>"
+                              '<p>Storage is unavailable. <a href="/order">Check My order</a> before retrying. '
+                              'If your order is missing, contact the local operator.</p>'))
         except LookupError:
             return self.reply(404, page("Missing", "<h1>Page unavailable</h1>"))
-        except (ValueError, Error, PermissionError):
+        except (ValueError, PermissionError):
             return self.reply(400, page("Unavailable", '<h1>Request unavailable</h1>'
                               '<p>Check My order before trying again. Contact the local operator if needed.</p>'))
 
@@ -176,8 +214,11 @@ class Handler(BaseHTTPRequestHandler):
             selection = session.pop("selection", None)
             if selection is None or selection[3] != submitted:
                 raise ValueError
-            session["order"] = shop.listings.order(*selection[:3], customer=self.customer)
-            return self.fulfil()
+            key, fields, source, _ = selection
+            if source == "referral" and not referral_enabled(key):
+                source = "direct"
+            session["order"] = shop.listings.order(key, fields, source, customer=self.customer)
+            return self.fulfil(source)
         if self.path == "/checkout" and data in ({"offer": "p1"}, {"offer": "s1"}):
             service = data["offer"] == "s1"
             if service and not session["brief"]:
@@ -188,7 +229,7 @@ class Handler(BaseHTTPRequestHandler):
                     session["sources"].get(data["offer"], "direct"), customer=self.customer)
                 if service:
                     session["brief"]["order_id"] = session["order"]
-                return self.fulfil()
+                return self.fulfil(session["sources"].get(data["offer"], "direct"))
             elif not any(r["id"] == session["order"] and r["offer_id"] == data["offer"]
                          for r in shop.store.dashboard()):
                 raise ValueError
@@ -198,8 +239,9 @@ class Handler(BaseHTTPRequestHandler):
             key = next(row["offer_id"] for row in shop.store.dashboard() if row["id"] == oid)
             ext = COPY[key][0] if key in COPY else "txt"
             if shop.store.integrated:
-                if not shop.store.db.execute("SELECT 1 FROM orders WHERE id=? AND customer_id=?",
-                                             (oid, self.customer["id"])).fetchone():
+                if not shop.store.db.execute(
+                        "SELECT 1 FROM artifacts WHERE oid=? AND customer=? AND ext=?",
+                        (oid, self.customer["id"], ext)).fetchone():
                     raise PermissionError()
                 return self.reply(200, shop.store.download(oid, shop.store.approve(oid), self.customer["id"]),
                                   MIME[ext], ext=ext)
@@ -216,11 +258,15 @@ class Handler(BaseHTTPRequestHandler):
                 ticket = shop.queue[-1]
                 with shop.store.db:
                     shop.store.db.execute("INSERT OR IGNORE INTO activity(id,category,detail) VALUES(?, 'support', ?)",
-                                          (ticket["id"], ticket["topic"]))
+                                          (ticket["id"], " / ".join(ticket[k] for k in ("priority", "offer_id", "topic"))))
             if self.path == "/service":
                 session["brief"] = shop.queue[-1]
                 return self.reply(200, service_confirmation(answer, session["token"]))
-            return self.reply(200, page("Support", f"<h1>Support</h1><p>{answer}</p>"))
+            return self.reply(200, page("Support", f'<h1>Support</h1><p role="status">{answer}</p>'
+                                        '<p><a href="/support">Choose another topic</a> · '
+                                        '<a href="/order">Check my order</a></p>'))
+        if self.path == "/tools/price":
+            return self.reply(200, margin_result(data, bool(shop.listings)))
         if self.path == "/tools" and set(data) == {"cost", "margin"}:
             cost, margin = int(data["cost"]), int(data["margin"])
             if 1 <= cost <= 99999999 and 1 <= margin <= 99999999:
@@ -231,7 +277,7 @@ class Handler(BaseHTTPRequestHandler):
                     f'<a href="{target}?from=calculator">Explore a digital product checkout →</a>'))
         raise ValueError
 
-    def fulfil(self):
+    def fulfil(self, source):
         if not self.server.store.integrated:
             self.server.store.tick()
         else:
@@ -239,6 +285,8 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.store.db as db:
                 db.execute("INSERT OR IGNORE INTO shop_sessions VALUES(?,?,?)",
                            (self.customer["id"], state["order"], int(state["expires"])))
+                db.execute("INSERT INTO activity(id,category,detail) VALUES(?, 'shop-source', ?)",
+                           (state["order"], source))
         return self.reply(303, location="/order")
 
     def handle_route(self):

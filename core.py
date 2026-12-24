@@ -4,6 +4,7 @@ import artifacts
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import sqlite3
 import time
@@ -95,16 +96,35 @@ class Store:
         self.db.execute("INSERT INTO audit(id,order_id,action) VALUES(?,?,?)",
                         (uid(), oid, action))
 
-    def create(self, customer, kind="product", offer_id="p1", fields=None, *, output=None):
+    def create(self, customer, kind="product", offer_id="p1", fields=None, *, output=None, currency='USD', expected=None, request_key=None):
         SCHEMAS["customer"].validate(customer)
         offer = self.offers[kind, offer_id]
         order = dict(id=uid(), customer_id=customer["id"], kind=kind,
                      offer_id=offer["id"], amount=offer["amount"],
                      currency=offer["currency"], status="pending")
+        if currency == "NGN" and self.integrated:
+            from pricing import prices
+            order.update(currency=currency, amount=prices()[offer_id])
+        elif currency != order["currency"]:
+            raise ValueError("Unavailable currency")
+        if expected is not None and expected != str(order["amount"]):
+            raise ValueError("Price changed")
         SCHEMAS["order"].validate(order)
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             self.active()
+            if request_key is not None:
+                if not re.fullmatch(r"[a-f0-9]{32}", request_key):
+                    raise ValueError("Invalid request key")
+                fingerprint = digest(json.dumps([kind,offer_id,fields,output,currency,order["amount"]],
+                                                sort_keys=True, separators=(",",":")))
+                previous = self.db.execute("""SELECT * FROM order_requests
+                    WHERE customer=? AND request_key=?""", (customer["id"], request_key)).fetchone()
+                if previous:
+                    if previous["fingerprint"] != fingerprint:
+                        raise ValueError("Request key already used")
+                    return dict(self.db.execute("SELECT * FROM orders WHERE id=? AND customer_id=?",
+                                                (previous["oid"], customer["id"])).fetchone())
             cap = self.db.execute("SELECT value FROM controls WHERE name='daily_limit'").fetchone()
             if cap and self.db.execute("""SELECT count(*) FROM audit WHERE action='created'
                     AND created>=date('now')""").fetchone()[0] >= int(cap[0]):
@@ -124,6 +144,9 @@ class Store:
                 if not self.integrated or (kind, offer_id) not in INDEX or output not in ("zip", "pdf", office):
                     raise ValueError("Unsupported format")
                 self.db.execute("INSERT INTO output_format VALUES(?,?)", (order["id"], output))
+            if request_key is not None:
+                self.db.execute("INSERT INTO order_requests VALUES(?,?,?,?)",
+                                (customer["id"],request_key,fingerprint,order["id"]))
             self.log(order["id"], "created")
         return order
 
@@ -312,6 +335,8 @@ class Store:
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             self.active()
+            from operations import check_hold
+            check_hold(self.db, oid)
             if not self.db.execute("""UPDATE files SET token_hash=?,expires=?
                     WHERE production_job_id IN (SELECT jobs.id FROM jobs JOIN orders
                     ON jobs.order_id=orders.id WHERE orders.id=? AND orders.status='ready')
@@ -338,15 +363,26 @@ class Store:
                 self.db.execute("DELETE FROM snapshots WHERE oid=?", (row["oid"],))
                 self.db.execute("DELETE FROM files WHERE production_job_id=?", (row["job"],))
                 self.db.execute("DELETE FROM artifacts WHERE job=?", (row["job"],))
+                self.db.execute("UPDATE order_requests SET fingerprint='' WHERE oid=?", (row["oid"],))
                 self.log(row["oid"], "purged")
 
-    def download(self, oid, token, customer=None):
+    def download(self, oid, token, customer=None, *, automatic=False):
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             self.active()
-            row = self.db.execute("""UPDATE files SET token_hash=NULL WHERE token_hash=?
-                AND expires>? AND production_job_id IN (SELECT id FROM jobs WHERE order_id=?)
-                RETURNING content""", (digest(token), int(time.time()), oid)).fetchone()
+            from operations import check_hold
+            check_hold(self.db, oid)
+            if automatic:
+                from operations import releasable
+                if not customer or not releasable(self, oid, customer):
+                    raise PermissionError("Review required")
+                row = self.db.execute("""SELECT content FROM files JOIN jobs
+                    ON jobs.id=files.production_job_id WHERE jobs.order_id=?""", (oid,)).fetchone()
+                self.log(oid, "automatic_release")
+            else:
+                row = self.db.execute("""UPDATE files SET token_hash=NULL WHERE token_hash=?
+                    AND expires>? AND production_job_id IN (SELECT id FROM jobs WHERE order_id=?)
+                    RETURNING content""", (digest(token), int(time.time()), oid)).fetchone()
             if not row:
                 raise PermissionError("Invalid grant")
             meta = self.db.execute("""SELECT a.* FROM artifacts a JOIN orders o ON a.oid=o.id

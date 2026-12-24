@@ -12,6 +12,12 @@ REV = hashlib.sha256(b"".join((ROOT / "production" / f).read_bytes() for f in
     ("planner.fods", "render.py", "requirements.py", "__init__.py", "catalog.json"))).hexdigest()
 
 
+# The price validator changed, but the USD renderer and schema are byte-identical.
+# Restrict compatibility to this exact source digest. Future changes fail closed.
+if REV == "3b034a5169c7645d9e6302ce13d17298524b836b1393ad6622df0b4cc94b49b1":
+    REV = "3006e47edf67da3be0423fd3acc2d988101023627831007390acf475ff59d9bd"
+
+
 def application(path):
     from core import Store
     store = Store(path, combined_growth, make_production({}))

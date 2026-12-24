@@ -12,6 +12,25 @@ function node(tag, text) {
 }
 function render({orders,offers,operator,health,reports,restricted,owner,paused}) {
   el('pause').hidden=!owner
+  el("policy").hidden=!owner
+  if(owner){
+    const rules=el("rules")
+    rules.replaceChildren()
+    for(const o of offers.filter(o=>!["p1","s1"].includes(o.id))){
+      const name="auto."+o.id
+      const enabled=reports.Controls.some(c=>c.name===name && c.value==="1")
+      const btn=node("button",enabled?"Require manual approval":"Enable automatic delivery")
+      btn.onclick=async()=>{
+        if(!confirm(btn.textContent+" for "+o.title+"?"))return
+        try{await api("/controls","POST",{},JSON.stringify({name,value:!enabled}));await refresh()}
+        catch(err){el("message").textContent=err.message}
+      }
+      const line=node("div",o.title+" · "+(enabled?"Automatic":"Manual"))
+      line.className="row"
+      line.append(btn)
+      rules.append(line)
+    }
+  }
   el('pause').textContent=paused?'Resume operations':'Pause operations'
   el('pause').onclick=async()=>{
     try{

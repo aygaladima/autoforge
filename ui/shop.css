@@ -1,0 +1,24 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5ef;color:#142f31;font:16px/1.5 system-ui,sans-serif}
+header,.heading{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header{background:#123537;color:white;padding:16px 6%;font-size:21px}
+header small{color:#cef5bd;font-size:12px}
+header button,.heading button{margin-left:auto}
+main{max-width:1060px;margin:5vh auto;padding:0 5%}
+form,article{background:#fff;border:1px solid #d7e0d8;border-radius:16px;padding:clamp(16px,3vw,28px);margin-bottom:18px;overflow-wrap:anywhere}
+#login{max-width:440px;margin:10vh auto}
+#catalogue{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px}
+#catalogue article{display:flex;flex-direction:column}
+#catalogue button{margin-top:auto}
+input,select,button{border:1px solid #bccbc5;padding:10px 14px;border-radius:9px;font:inherit;max-width:100%}
+input,select{width:100%;display:block;margin:5px 0 14px;background:white;color:inherit}
+button{cursor:pointer;background:#126256;color:white;font-weight:600;border:none}
+button:hover{background:#104940}
+button:disabled{opacity:.55}
+h1,h2,h3{line-height:1.15;letter-spacing:-.03em;margin:12px 0}
+h1{font-size:clamp(32px,5vw,48px)}
+small{letter-spacing:.09em;text-transform:uppercase;font-weight:700;color:#30675d}
+#notice:not(:empty){position:sticky;top:8px;padding:12px;background:#fff2c7;color:#66420a;border-radius:8px}
+details{margin-top:14px}
+summary{cursor:pointer}
+p,label{color:#445e5d}

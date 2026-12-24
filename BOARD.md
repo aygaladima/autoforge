@@ -20,3 +20,9 @@
 - Agent 2 review PR #9 against the per-order format path. Keep a single lease and a single durable artifact. Leave sandbox bundle mode out of private operation.
 - Agent 3 review PR #8 storefront journeys against the current checkout. Keep the demonstration separate from customer credentials.
 - Owner permitted USD or NGN. Existing USD prices retained. Merchant eligibility and provider tests remain pending.
+
+## Phase 4 reconciliation
+
+- Agent 1 reconciled main 3a19e06 including #10 and #11 with #8 through 6f57d32. Agent 3 supplied the sample desk, invoice correction, previews and rehearsal journeys. The default private storefront accepts validated custom fields and customer-owned downloads.
+- Agent 2 identified #11 as the replacement for #9. The integrated tree preserves #9 history and adapts its real lease recovery test. Do not merge the superseded #9 separately. Only the #10 worker and #11 export checks are active.
+- Owner review remains required for integration into main, provider test authorization, individual merchant eligibility, price files, licensing, intended-host controls and commercial operation.

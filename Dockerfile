@@ -11,6 +11,7 @@ COPY growth growth
 COPY *.py storage.sql ./
 RUN chmod -R a+rX /app
 ENV DB=/data/state.db PYTHONDONTWRITEBYTECODE=1
+RUN python -m pip check && python -m pip uninstall -y pip && python -c "import importlib.util; assert importlib.util.find_spec('pip') is None"
 USER 10001
 RUN python -m unittest discover -v && python -m unittest growth.check_listings
 CMD ["python","app.py","demo"]

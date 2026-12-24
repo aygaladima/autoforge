@@ -12,5 +12,6 @@ RUN mkdir -p /data && chown 10001 /data
 COPY --from=app /usr/local/lib/python3.12/site-packages/ /usr/local/lib/python3.12/site-packages/
 COPY --from=app /app/ /app/
 ENV DB=/data/state.db PYTHONDONTWRITEBYTECODE=1
+RUN python -m pip check && python -m pip uninstall -y pip && python -c "import importlib.util; assert importlib.util.find_spec('pip') is None"
 USER 10001
 CMD ["python","app.py","worker"]

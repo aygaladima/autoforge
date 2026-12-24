@@ -1,0 +1,7 @@
+services:
+  api:
+    environment:
+      DB: /data/recovered.db
+  worker:
+    environment:
+      DB: /data/recovered.db

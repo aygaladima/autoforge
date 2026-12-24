@@ -95,12 +95,19 @@ class Store:
         self.db.execute("INSERT INTO audit(id,order_id,action) VALUES(?,?,?)",
                         (uid(), oid, action))
 
-    def create(self, customer, kind="product", offer_id="p1", fields=None, *, output=None):
+    def create(self, customer, kind="product", offer_id="p1", fields=None, *, output=None, currency='USD', expected=None):
         SCHEMAS["customer"].validate(customer)
         offer = self.offers[kind, offer_id]
         order = dict(id=uid(), customer_id=customer["id"], kind=kind,
                      offer_id=offer["id"], amount=offer["amount"],
                      currency=offer["currency"], status="pending")
+        if currency == "NGN" and self.integrated:
+            from pricing import prices
+            order.update(currency=currency, amount=prices()[offer_id])
+        elif currency != order["currency"]:
+            raise ValueError("Unavailable currency")
+        if expected is not None and expected != str(order["amount"]):
+            raise ValueError("Price changed")
         SCHEMAS["order"].validate(order)
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
@@ -314,6 +321,8 @@ class Store:
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             self.active()
+            from operations import check_hold
+            check_hold(self.db, oid)
             if not self.db.execute("""UPDATE files SET token_hash=?,expires=?
                     WHERE production_job_id IN (SELECT jobs.id FROM jobs JOIN orders
                     ON jobs.order_id=orders.id WHERE orders.id=? AND orders.status='ready')
@@ -342,13 +351,23 @@ class Store:
                 self.db.execute("DELETE FROM artifacts WHERE job=?", (row["job"],))
                 self.log(row["oid"], "purged")
 
-    def download(self, oid, token, customer=None):
+    def download(self, oid, token, customer=None, *, automatic=False):
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             self.active()
-            row = self.db.execute("""UPDATE files SET token_hash=NULL WHERE token_hash=?
-                AND expires>? AND production_job_id IN (SELECT id FROM jobs WHERE order_id=?)
-                RETURNING content""", (digest(token), int(time.time()), oid)).fetchone()
+            from operations import check_hold
+            check_hold(self.db, oid)
+            if automatic:
+                from operations import releasable
+                if not customer or not releasable(self, oid, customer):
+                    raise PermissionError("Review required")
+                row = self.db.execute("""SELECT content FROM files JOIN jobs
+                    ON jobs.id=files.production_job_id WHERE jobs.order_id=?""", (oid,)).fetchone()
+                self.log(oid, "automatic_release")
+            else:
+                row = self.db.execute("""UPDATE files SET token_hash=NULL WHERE token_hash=?
+                    AND expires>? AND production_job_id IN (SELECT id FROM jobs WHERE order_id=?)
+                    RETURNING content""", (digest(token), int(time.time()), oid)).fetchone()
             if not row:
                 raise PermissionError("Invalid grant")
             meta = self.db.execute("""SELECT a.* FROM artifacts a JOIN orders o ON a.oid=o.id

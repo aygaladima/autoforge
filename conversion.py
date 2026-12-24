@@ -57,6 +57,8 @@ def run(job, order, fields, fmt, renew, timeout=300):
     with tempfile.TemporaryDirectory() as folder:
         env = dict(PATH=os.environ["PATH"], HOME=folder, TMPDIR=folder,
                    LC_ALL="C.UTF-8", MALLOC_ARENA_MAX="2", SAL_MAX_CONCURRENCY="2", PYTHONDONTWRITEBYTECODE="1")
+        if "NGN_PRICES_FILE" in os.environ:
+            env["NGN_PRICES_FILE"] = str(Path(os.environ["NGN_PRICES_FILE"]).resolve())
         # Include installed library directories for site-local dependencies.
         env["PYTHONPATH"] = os.pathsep.join(p for p in sys.path if p and os.path.isabs(p))
         deadline = time.monotonic()+timeout

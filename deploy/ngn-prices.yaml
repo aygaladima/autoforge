@@ -1,0 +1,11 @@
+services:
+  api:
+    environment:
+      NGN_PRICES_FILE: /run/secrets/ngn
+    secrets: [ngn]
+  worker:
+    environment:
+      NGN_PRICES_FILE: /run/secrets/ngn
+    secrets: [ngn]
+secrets:
+  ngn: {file: "${FORGE_SECRETS:?External secret directory required}/ngn.json"}

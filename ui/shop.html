@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AutoForge · Customer studio</title><link rel="stylesheet" href="/shop.css"><script src="/shop.js" defer></script></head>
+<body><header><b>AutoForge</b><small>Private test</small><button hidden id="exit">Sign out</button></header>
+<main>
+<p id="notice" role="status"></p>
+<form id="login"><small>Customer studio</small><h1>Sign in</h1>
+<p>Use your assigned test account and synthetic information only.</p>
+<label>Account<input name="login" required autocomplete="username"></label>
+<label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+<label>Authenticator code if enrolled<input name="code" inputmode="numeric" autocomplete="one-time-code"></label>
+<button>Sign in</button></form>
+<section hidden id="studio">
+<small>Digital templates</small><h1>Choose a template</h1>
+<p>Private rehearsal only. No real charges. Use synthetic details.</p>
+<div id="catalogue"></div>
+<form hidden id="details"></form>
+<div class="heading"><h2>My orders</h2><button id="refresh">Refresh</button></div>
+<div id="orders"></div>
+</section></main></body></html>

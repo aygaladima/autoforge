@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 
 import adapters
+import pricing
 from core import SCHEMAS, SAMPLES
 from . import render
 from .requirements import validate
@@ -35,7 +36,7 @@ def make_production(requirements):
                 or job["status"] not in ("queued", "running")
                 or type(job["attempts"]) is not int or type(order["amount"]) is not int
                 or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", oid)
-                or order["amount"] != offer["amount"] or order["currency"] != offer["currency"]):
+                or not pricing.matches(offer, order)):
             raise ValueError("Unsupported or inconsistent job")
         if key in LEGACY:
             result = adapters.produce(job, order)

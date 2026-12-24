@@ -1,0 +1,8 @@
+services:
+  api:
+    secrets: [paystack]
+    environment:
+      PAYSTACK_USD_TEST: confirmed
+      PAYSTACK_FILE: /run/secrets/paystack
+secrets:
+  paystack: {file: "${FORGE_SECRETS:?External secret directory required}/paystack.test"}

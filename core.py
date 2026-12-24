@@ -84,11 +84,18 @@ class Store:
                     self.db.execute("INSERT INTO artifacts VALUES(?,?,?,?,?,?,?)",
                                     (job, oid, customer, ext, artifacts.validate(ext, data), len(data), int(time.time())))
 
+    def paused(self):
+        return bool(self.db.execute("SELECT 1 FROM controls WHERE name='paused' AND value='1'").fetchone())
+
+    def active(self):
+        if self.paused():
+            raise ValueError("Operations paused")
+
     def log(self, oid, action):
         self.db.execute("INSERT INTO audit(id,order_id,action) VALUES(?,?,?)",
                         (uid(), oid, action))
 
-    def create(self, customer, kind="product", offer_id="p1", fields=None):
+    def create(self, customer, kind="product", offer_id="p1", fields=None, *, output=None):
         SCHEMAS["customer"].validate(customer)
         offer = self.offers[kind, offer_id]
         order = dict(id=uid(), customer_id=customer["id"], kind=kind,
@@ -96,6 +103,12 @@ class Store:
                      currency=offer["currency"], status="pending")
         SCHEMAS["order"].validate(order)
         with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            self.active()
+            cap = self.db.execute("SELECT value FROM controls WHERE name='daily_limit'").fetchone()
+            if cap and self.db.execute("""SELECT count(*) FROM audit WHERE action='created'
+                    AND created>=date('now')""").fetchone()[0] >= int(cap[0]):
+                raise ValueError("Daily limit reached")
             self.db.execute("INSERT INTO orders VALUES(?,?,?,?,?,?,?)", tuple(order.values()))
             if self.integrated:
                 from integration import snapshot, seal, REV
@@ -105,6 +118,12 @@ class Store:
                     self.db.execute("INSERT INTO snapshots VALUES(?,?,?,?,?,1,?,?,?)",
                         (order["id"], order["customer_id"], offer_id, job, REV, raw,
                          seal(order, job, raw), int(time.time())))
+            if output:
+                from production import INDEX
+                office = "xlsx" if legacy_format(offer_id) == "fods" else "docx"
+                if not self.integrated or (kind, offer_id) not in INDEX or output not in ("zip", "pdf", office):
+                    raise ValueError("Unsupported format")
+                self.db.execute("INSERT INTO output_format VALUES(?,?)", (order["id"], output))
             self.log(order["id"], "created")
         return order
 
@@ -120,6 +139,9 @@ class Store:
         oid = event["order_id"]
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
+            selected = self.db.execute("SELECT provider FROM checkout WHERE oid=?", (oid,)).fetchone()
+            if selected and provider != selected[0]:
+                raise ValueError("Unrelated provider")
             previous = self.db.execute("SELECT * FROM payments WHERE id=?", (event["id"],)).fetchone()
             if previous and dict(previous) == event:
                 source = self.db.execute("SELECT provider FROM providers WHERE oid=?", (oid,)).fetchone()
@@ -145,6 +167,7 @@ class Store:
                 (:id,:order_id,:amount,:currency,:status)""", event)
             self.db.execute("INSERT INTO jobs(id,order_id,status,attempts) VALUES(?,?,'queued',0)", (job_id, oid))
             self.db.execute("INSERT INTO providers VALUES(?,?)", (oid, provider))
+            self.db.execute("UPDATE checkout SET state='verified' WHERE oid=?", (oid,))
             self.log(oid, "payment_verified")
             return True
 
@@ -152,6 +175,8 @@ class Store:
         now = int(time.time())
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
+            if self.paused():
+                return None
             for expired in self.db.execute("""SELECT jobs.* FROM jobs JOIN claims ON job=id
                     WHERE until<=? AND status='running'""", (now,)).fetchall():
                 failed = expired["attempts"] >= 3
@@ -203,6 +228,34 @@ class Store:
             ext = legacy_format(order["offer_id"])
         return record, data, ext, artifacts.validate(ext, data), order["customer_id"]
 
+    def renew(self, job, owner):
+        now = int(time.time())
+        with self.db:
+            self.active()
+            if not self.db.execute("""UPDATE claims SET until=? WHERE job=? AND owner=?
+                    AND until>?""", (now+120, job["id"], owner, now)).rowcount:
+                raise RuntimeError("Lost worker claim")
+            self.db.execute("INSERT OR REPLACE INTO heartbeat VALUES(1,?)", (now,))
+
+    def commercial(self, job, owner, fmt):
+        from conversion import run
+        from integration import binding
+        from production.requirements import decode_requirements
+        oid = job["order_id"]
+        order = dict(self.db.execute("SELECT * FROM orders WHERE id=?", (oid,)).fetchone())
+        if not self.integrated or order["status"] != "paid":
+            raise ValueError("Requires integrated paid order")
+        bound = binding(self.db, order, job["id"])
+        fields = None
+        if bound:
+            raw = self.db.execute("SELECT payload FROM snapshots WHERE oid=?", (oid,)).fetchone()[0]
+            fields = decode_requirements(order["offer_id"], raw)
+        self.renew(job, owner)
+        data = run(job, order, fields, fmt, lambda: self.renew(job, owner))
+        meta = dict(id=job["id"], production_job_id=job["id"], quality="passed")
+        SCHEMAS["deliverable"].validate(meta)
+        return meta, data, fmt, artifacts.validate(fmt, data), order["customer_id"]
+
     def work(self, produce=None, *, backoff=0):
         claim = self.claim()
         if not claim:
@@ -210,11 +263,14 @@ class Store:
         job, owner = claim
         oid = job["order_id"]
         try:
-            output = self.prepare(job, produce)
+            fmt = self.db.execute("SELECT format FROM output_format WHERE oid=?", (oid,)).fetchone()
+            output = self.commercial(job, owner, fmt[0]) if fmt else self.prepare(job, produce)
         except Exception:
             output = None
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
+            if self.paused():
+                return False
             if not self.db.execute("DELETE FROM claims WHERE job=? AND owner=? AND until>?",
                                    (job["id"], owner, int(time.time()))).rowcount:
                 return False
@@ -254,6 +310,8 @@ class Store:
     def approve(self, oid):
         token = secrets.token_urlsafe(32)
         with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            self.active()
             if not self.db.execute("""UPDATE files SET token_hash=?,expires=?
                     WHERE production_job_id IN (SELECT jobs.id FROM jobs JOIN orders
                     ON jobs.order_id=orders.id WHERE orders.id=? AND orders.status='ready')
@@ -284,6 +342,8 @@ class Store:
 
     def download(self, oid, token, customer=None):
         with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            self.active()
             row = self.db.execute("""UPDATE files SET token_hash=NULL WHERE token_hash=?
                 AND expires>? AND production_job_id IN (SELECT id FROM jobs WHERE order_id=?)
                 RETURNING content""", (digest(token), int(time.time()), oid)).fetchone()
@@ -300,13 +360,20 @@ class Store:
             return row[0]
 
     def tick(self):
+        from operations import housekeeping
         with self.db:
+            housekeeping(self.db,int(time.time()))
             self.db.execute("INSERT OR REPLACE INTO heartbeat VALUES(1,?)", (int(time.time()),))
         return self.work(backoff=5)
 
+    def operational_health(self):
+        urgent = self.db.execute("SELECT count(*) FROM tickets WHERE priority='urgent' AND resolved_by IS NULL").fetchone()[0]
+        return dict(self.health(), paused=self.paused(), urgent=urgent)
+
     def health(self):
         seen = self.db.execute("SELECT seen FROM heartbeat").fetchone()
-        return dict(worker=bool(seen and 0 <= time.time() - seen[0] < 15),
+        return dict(
+                    worker=bool(seen and 0 <= time.time() - seen[0] < 15),
                     queue=self.db.execute("SELECT count(*) FROM jobs WHERE status='queued'").fetchone()[0],
                     failed=self.db.execute("SELECT count(*) FROM jobs WHERE status='failed'").fetchone()[0])
 

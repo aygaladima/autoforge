@@ -1,4 +1,7 @@
 """Loopback-only demonstration API."""
+import access
+import payments
+import operations
 import hmac
 import sqlite3
 from pathlib import Path
@@ -19,13 +22,15 @@ from jsonschema import ValidationError
 from core import simulate
 
 
-def handler(store, admin, key, viewer=None, stripe=None):
+def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, paystack=None):
     secrets_set = [v for v in (admin, key, viewer, stripe) if v is not None]
     if len(set(secrets_set)) != len(secrets_set) or any(len(v) < 32 or not v.isascii() for v in secrets_set):
         raise ValueError("Use unique high entropy secrets")
     if min(len(admin), len(key)) < 32 or admin == key:
         raise ValueError("Set distinct random admin and provider secrets")
 
+    if paystack and (not restricted or not paystack.startswith("sk_test_")):
+        raise ValueError("Paystack requires isolated test mode")
     sessions = {}
     failures = {}
 
@@ -52,11 +57,22 @@ def handler(store, admin, key, viewer=None, stripe=None):
             self.end_headers()
             self.wfile.write(data)
 
+        def raw(self):
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 4096:
+                raise ValueError("Expected bounded body")
+            data = self.rfile.read(size)
+            if len(data) != size:
+                raise ValueError()
+            return data
+
         def dispatch(self):
             route = self.command, self.path
             auth = self.headers.get("Authorization", "")
             now = time.time()
-            addr = self.client_address[0]
+            edge = restricted and os.getenv("TRUST_EDGE") == "1"
+            addr = self.headers.get("X-Forwarded-For", self.client_address[0]) if edge else self.client_address[0]
+            customer_only = edge and self.headers.get("X-Customer-Only") != "no"
             try:
                 if len(self.headers.get_all("Authorization", [])) > 1 or "Transfer-Encoding" in self.headers or len(self.headers.get_all("Content-Length", [])) > 1:
                     raise ValueError()
@@ -72,6 +88,24 @@ def handler(store, admin, key, viewer=None, stripe=None):
                     return self.asset("admin.css", "text/css")
                 if len([t for t in failures.get(addr, []) if now-t < 60]) >= 12:
                     return self.reply(429, {})
+                if route == ("POST", "/login"):
+                    data = json.loads(self.raw())
+                    token = access.login(store.db, data["login"],data["password"],data.get("code",""),addr,customer_only)
+                    return self.reply(200, {"session":token})
+                actor = access.identify(store.db, auth)
+                if actor and customer_only and actor["role"] != "customer":
+                    raise PermissionError()
+                if actor and route == ("POST", "/logout"):
+                    with store.db:
+                        store.db.execute("DELETE FROM sessions WHERE hash=?", (access.fingerprint(auth[7:]),))
+                        access.audit(store.db, actor["id"], "logout")
+                    return self.reply(200, {})
+                if route == ("POST", "/paystack-test") and paystack:
+                    size = int(self.headers.get("Content-Length", "0"))
+                    if not 0 < size <= 65536 or len(self.headers.get_all("X-Paystack-Signature", [])) != 1:
+                        raise ValueError()
+                    applied = payments.webhook(store,self.rfile.read(size),self.headers["X-Paystack-Signature"],paystack)
+                    return self.reply(200, {"applied":applied})
                 if route == ("POST", "/stripe-test") and stripe:
                     size = int(self.headers.get("Content-Length", "0"))
                     if not 0 < size <= 65536 or "Transfer-Encoding" in self.headers:
@@ -79,7 +113,7 @@ def handler(store, admin, key, viewer=None, stripe=None):
                     applied = reconcile(store, StripeTest(), self.rfile.read(size),
                                         self.headers.get("Stripe-Signature", ""), stripe)
                     return self.reply(200, {"applied": applied})
-                if route == ("POST", "/webhook"):
+                if route == ("POST", "/webhook") and not restricted:
                     size = int(self.headers.get("Content-Length", "0"))
                     if not 0 < size <= 4096 or "Transfer-Encoding" in self.headers:
                         raise ValueError()
@@ -93,7 +127,12 @@ def handler(store, admin, key, viewer=None, stripe=None):
                     if not meta:
                         raise PermissionError()
                     ext, sha = meta
-                    data = store.download(self.path[10:], auth[7:])
+                    if restricted:
+                        if not actor or actor["role"] != "customer":
+                            raise PermissionError()
+                        data = store.download(self.path[10:],self.headers.get("X-Grant",""),actor["id"])
+                    else:
+                        data = store.download(self.path[10:], auth[7:])
                     if ext == "txt":
                         return self.reply(200, {"content": data.decode()})
                     self.send_response(200)
@@ -105,8 +144,29 @@ def handler(store, admin, key, viewer=None, stripe=None):
                     self.send_header("Cache-Control", "no-store")
                     self.end_headers()
                     return self.wfile.write(data)
-                operator = hmac.compare_digest(auth, "Bearer " + admin)
-                reader = viewer and hmac.compare_digest(auth, "Bearer " + viewer)
+                if actor and route == ("POST", "/controls"):
+                    change = json.loads(self.raw())
+                    access.control(store.db,actor,change["name"],change["value"])
+                    return self.reply(200,{})
+                customer = actor and actor["role"] == "customer"
+                if customer:
+                    if self.command == "POST":
+                        access.throttle(store.db,"account:"+actor["id"],12,int(now))
+                    if route == ("POST","/support"):
+                        data = json.loads(self.raw())
+                        return self.reply(201, {"ticket": operations.ticket(store,actor,data["id"],data["topic"])})
+                    if route == ("GET","/my-orders"):
+                        rows = store.db.execute("""SELECT id,offer_id,status,amount,currency FROM orders
+                            WHERE customer_id=? ORDER BY rowid DESC LIMIT 100""",(actor["id"],))
+                        return self.reply(200, [dict(row) for row in rows])
+                    if route == ("POST","/checkout") and paystack:
+                        data = json.loads(self.raw())
+                        url = payments.initialize(store,data["id"],actor["id"],data["email"],paystack)
+                        return self.reply(200, {"url":url})
+                    if route != ("POST","/orders"):
+                        raise PermissionError()
+                operator = not restricted and hmac.compare_digest(auth, "Bearer " + admin)
+                reader = not restricted and viewer and hmac.compare_digest(auth, "Bearer " + viewer)
                 for sid in list(sessions):
                     if sessions[sid][1] <= now:
                         del sessions[sid]
@@ -122,11 +182,24 @@ def handler(store, admin, key, viewer=None, stripe=None):
                     if route == ("POST", "/logout"):
                         del sessions[digest(auth)]
                         return self.reply(200, {})
+                if actor:
+                    operator = actor["role"] in ("operator","owner")
+                    reader = actor["role"] == "viewer"
+                    if operator and self.command == "POST":
+                        with store.db:
+                            access.audit(store.db,actor["id"],"request "+self.path.split("/")[1][:32])
                 if route == ("GET", "/overview") and (operator or reader):
-                    return self.reply(200, dict(operator=operator, health=store.health(),
+                    return self.reply(200, dict(operator=operator, restricted=restricted, paused=store.paused(),
+                        owner=bool(actor and actor["role"] == "owner"), health=store.operational_health(),
                         orders=store.dashboard(), reports=reports(store), offers=[dict(kind=k, **v) for (k, _), v in store.offers.items()]))
-                if not operator:
+                if not operator and not customer:
                     raise PermissionError()
+                if route == ("POST","/resolve") and actor and operator:
+                    operations.resolve(store,actor,json.loads(self.raw())["ticket"])
+                    return self.reply(200,{})
+                if route == ("POST","/reconcile") and paystack:
+                    applied = payments.verify_reference(store,json.loads(self.raw())["id"],paystack)
+                    return self.reply(200, {"applied":applied})
                 if route == ("GET", "/"):
                     return self.reply(200, store.dashboard())
                 if route == ("POST", "/orders"):
@@ -136,11 +209,17 @@ def handler(store, admin, key, viewer=None, stripe=None):
                     if not 0 <= size <= 4096:
                         raise ValueError()
                     fields = decode_requirements(offer, self.rfile.read(size)) if size else None
-                    return self.reply(201, store.create({"id": uid()}, kind, offer, fields))
+                    if restricted and offer in ("p1","s1"):
+                        raise ValueError("No fixtures")
+                    who = actor["id"] if customer else uid()
+                    if restricted and not customer:
+                        raise PermissionError()
+                    return self.reply(201, store.create({"id": who}, kind, offer, fields,
+                                                        output=self.headers.get("X-Format")))
                 if self.command == "POST" and self.path.startswith("/recover/"):
                     store.recover(self.path[9:])
                     return self.reply(200, {})
-                if route == ("POST", "/simulate"):
+                if route == ("POST", "/simulate") and not restricted:
                     return self.reply(201, {"id": simulate(store, key.encode(), self.headers.get("X-Kind", "product"), self.headers.get("X-Offer", "p1"))})
                 if self.command == "POST" and self.path.startswith("/approve/"):
                     return self.reply(200, {"token": store.approve(self.path[9:])})
@@ -153,7 +232,7 @@ def handler(store, admin, key, viewer=None, stripe=None):
                 with store.db:
                     store.db.execute("INSERT INTO activity(id,category,detail) VALUES(?, 'security','denied')", (uid(),))
                 self.reply(403, {})
-            except sqlite3.Error:
+            except (OSError, sqlite3.Error):
                 self.reply(503, {})
             except (ValueError, ValidationError, TypeError, RecursionError, KeyError, AttributeError):
                 self.reply(400, {})
@@ -173,7 +252,11 @@ if __name__ == "__main__":
     os.umask(0o077)
     store = application(os.getenv("DB", "sandbox.db"))
     mode = sys.argv[1]
-    if mode == "shop":
+    if mode == "private":
+        key = access.secret("PAYSTACK") if os.getenv("PAYSTACK_USD_TEST") == "confirmed" else None
+        api = handler(store, secrets.token_hex(32), secrets.token_hex(32), restricted=True, paystack=key)
+        HTTPServer((os.getenv("BIND", "127.0.0.1"),8080), api).serve_forever()
+    elif mode == "shop":
         from growth.web import Shop
         with Shop(8090, True, store, os.getenv("BIND", "127.0.0.1")) as shop:
             shop.serve_forever()
@@ -182,7 +265,7 @@ if __name__ == "__main__":
             if not store.tick():
                 time.sleep(1)
     elif mode == "health":
-        health = store.health()
+        health = store.operational_health()
         print(json.dumps(health))
         sys.exit(0 if health["worker"] and not health["failed"] else 1)
     elif mode == "serve":

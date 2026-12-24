@@ -1,5 +1,7 @@
 """Provider boundaries. No live transactions or credential discovery."""
 import json
+import hashlib
+import hmac
 import re
 import urllib.request
 
@@ -24,9 +26,9 @@ class PaystackTest:
     def verify(self, order, secret, *, transport=None):
         # Only server-created order IDs may serve as test checkout references.
         ref = order["id"]
-        if (not re.fullmatch("[a-f0-9]{32}", ref) or order["currency"] != "NGN"
+        if (not re.fullmatch("[a-f0-9]{32}", ref) or order["currency"] not in ("NGN", "USD")
                 or not re.fullmatch("sk_test_[A-Za-z0-9]{20,}", secret)):
-            raise ValueError("Expected NGN test order")
+            raise ValueError("Expected test order")
         req = urllib.request.Request("https://api.paystack.co/transaction/verify/" + ref,
                                      headers={"Authorization": "Bearer " + secret})
         if transport is None:
@@ -38,12 +40,69 @@ class PaystackTest:
         payload = json.loads(raw)
         data = payload["data"]
         if (payload["status"] is not True or data["domain"] != "test" or data["status"] != "success"
-                or data["currency"] != "NGN" or data["reference"] != ref or type(data["id"]) is not int
+                or data["currency"] != order["currency"] or data["reference"] != ref or type(data["id"]) is not int
                 or data["id"] <= 0 or type(data["amount"]) is not int or data["amount"] != order["amount"]):
             raise ValueError("Payment mismatch")
         return dict(id="paystack-test-"+str(data["id"]), order_id=ref, amount=data["amount"],
-                    currency="NGN", status="verified")
+                    currency=order["currency"], status="verified")
 
 
 def reconcile(store, provider, *args, **kwargs):
     return store.record_verified(provider.verify(*args, **kwargs), provider.name)
+
+
+def initialize(store, oid, customer, email, secret, *, transport=None):
+    if not re.fullmatch(r"sk_test_[A-Za-z0-9]{20,}", secret):
+        raise ValueError("Test key required")
+    if not re.fullmatch(r"[^@\s]{1,64}@[^@\s]{1,180}", email):
+        raise ValueError("Invalid email")
+    with store.db:
+        store.db.execute("BEGIN IMMEDIATE")
+        store.active()
+        order = store.db.execute("""SELECT * FROM orders WHERE id=? AND customer_id=?
+            AND status='pending' AND currency='USD'""", (oid,customer)).fetchone()
+        if not order:
+            raise PermissionError()
+        if not store.db.execute("INSERT OR IGNORE INTO checkout VALUES(?, 'paystack-test', 'initializing')",
+                                (oid,)).rowcount:
+            raise ValueError("Reconcile existing reference")
+        store.log(oid,"test_checkout_requested")
+    body = json.dumps(dict(email=email, amount=order["amount"], currency=order["currency"],
+                           reference=oid)).encode()
+    req = urllib.request.Request("https://api.paystack.co/transaction/initialize", data=body,
+          headers={"Authorization":"Bearer "+secret,"Content-Type":"application/json"})
+    if transport is None:
+        transport = urllib.request.build_opener(NoRedirect()).open
+    with transport(req, timeout=8) as response:
+        raw = response.read(65537)
+        if response.status != 200 or len(raw) > 65536:
+            raise ValueError("Provider rejected initialization")
+    result = json.loads(raw)
+    data = result["data"]
+    if (result["status"] is not True or data["reference"] != oid
+            or not re.fullmatch(r"https://checkout\.paystack\.com/[a-zA-Z0-9_-]+",data["authorization_url"])):
+        raise ValueError("Invalid checkout")
+    with store.db:
+        store.db.execute("UPDATE checkout SET state='pending' WHERE oid=? AND state='initializing'",(oid,))
+    return data["authorization_url"]
+
+
+def verify_reference(store, oid, secret, *, transport=None):
+    order = store.db.execute("""SELECT o.* FROM orders o JOIN checkout c ON c.oid=o.id
+        WHERE c.provider='paystack-test' AND o.id=?""", (oid,)).fetchone()
+    if not order:
+        raise ValueError("Unknown payment reference")
+    return reconcile(store, PaystackTest(), order, secret, transport=transport)
+
+
+def webhook(store, raw, signature, secret, *, transport=None):
+    if not re.fullmatch(r"sk_test_[A-Za-z0-9]{20,}",secret) or not hmac.compare_digest(
+            hmac.new(secret.encode(),raw,hashlib.sha512).hexdigest(),signature):
+        raise PermissionError()
+    event = json.loads(raw)
+    if event["event"] != "charge.success":
+        return False
+    data = event["data"]
+    if data["domain"] != "test" or data["status"] != "success":
+        raise ValueError("Not a successful test event")
+    return verify_reference(store,data["reference"],secret,transport=transport)

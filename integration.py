@@ -52,6 +52,9 @@ def reports(store):
     def rows(sql):
         return [dict(row) for row in store.db.execute(sql)]
     return {
+        "Support tickets": rows("SELECT * FROM tickets ORDER BY resolved_by IS NULL DESC,priority DESC,created LIMIT 100"),
+        "Provider status": rows("SELECT * FROM checkout ORDER BY rowid DESC LIMIT 100"),
+        "Controls": rows("SELECT * FROM controls WHERE name!='maintenance'"),
         "Production jobs": rows("""SELECT id, order_id, status, attempts, due, until AS lease_expiry
             FROM jobs LEFT JOIN claims ON job=id ORDER BY jobs.rowid DESC LIMIT 100"""),
         "Reconciliation": rows("""SELECT o.id AS order_id, p.id AS receipt, provider, o.currency,
@@ -64,6 +67,6 @@ def reports(store):
         "Security": rows("SELECT detail,created FROM activity WHERE category='security' ORDER BY rowid DESC LIMIT 100"),
         "Audit": rows("SELECT * FROM audit ORDER BY rowid DESC LIMIT 100"),
         "Artifacts": rows("SELECT oid,ext,bytes,sha FROM artifacts ORDER BY rowid DESC LIMIT 100"),
-        "Configuration": [dict(mode="Sandbox", revision=REV[:12], lease_seconds=120,
+        "Configuration": [dict(mode="Test only", commercial="Disabled", campaigns="No sends", publication="Disabled", revision=REV[:12], lease_seconds=120,
                           artifact_bytes=__import__("artifacts").LIMIT, grant_seconds=600)]
     }

@@ -1,0 +1,102 @@
+# Phase 3 private release checklist
+
+This is a pre-production build. Only the synthetic sandbox and the isolated, account-based test deployment are authorized. Use one trusted Linux machine, local disk and a private network. Neither path needs ChatGPT, an AI subscription or a hosted scheduler. Never expose the sandbox listeners on ports 8080 or 8090. Do not connect the two profiles to the same volume.
+
+## Install from a reviewed checkout
+
+Install Docker Engine with Compose v2, Linux seccomp, resource controls and a synchronized clock. Use Python 3.12, Chromium, Playwright, OpenSSL and the root requirements for local verification. Record the Git revision, base image digests, package versions and built image IDs. Keep both images together for rollback. Resolve updates, scan dependencies and pin approved digests before release. OS packages and some transitive dependencies still resolve at build time.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -v
+python -m unittest growth.check_listings -v
+docker build -t autoforge-sandbox:local .
+docker build -f Dockerfile.worker -t autoforge-worker:local .
+docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=256m --cap-drop ALL -e PYTHONPATH=/app autoforge-worker:local python checks/exports.py
+python checks/private.py
+```
+
+The last command creates a temporary project, private test certificates and synthetic accounts, binds only to loopback, then removes its own volumes. Ports 8443 and 9443 must be free. A builder behind a private CA may need the BuildKit option from OPERATIONS.md for both builds. The worker image copies the application and Python packages from the API build and installs LibreOffice, fonts, libseccomp and Poppler. The default sandbox image has no converter.
+
+### Prepare a persistent private instance
+
+1. Prepare an external directory accessible only to the deployer. Set FORGE_SECRETS to its absolute path. Use a protected secret mount with files readable by the mapped container UID 10001. Never put secret values in Compose, a checkout, ticket or browser URL.
+2. Supply a trusted server chain in chain.pem, its matching key in key.pem and a separate trusted operator client CA in staff-ca.pem. Use a hostname in the server certificate that resolves privately to the loopback endpoint or an approved tunnel. Give each staff member an individual client certificate. Validate expiry and revocation procedures. The disposable test certificate is unsuitable for persistent use.
+3. Supply mfa.key as a Fernet key from a secure key store. Keep the backup key separate. Keep the default private profile free of payment keys. Use encrypted host storage for the volume, temporary files and swap.
+4. Start the private project and provision accounts locally. The command prompts for a unique long password and an authenticator seed. Staff must enroll TOTP. Provision identifiers after verifying the recipient privately. Make a first owner, then operators, read-only viewers and customers. No public registration.
+
+```sh
+chmod 644 deploy/nginx.conf
+docker compose -f compose.private.yaml up -d --wait
+docker compose -f compose.private.yaml exec api python access.py owner owner1
+docker compose -f compose.private.yaml exec api python access.py customer customer1
+docker compose -f compose.private.yaml ps
+docker compose -f compose.private.yaml exec worker python app.py health
+```
+
+Use the same access.py command with disable and the login to revoke all its sessions. Staff sign in on the client-certificate listener at https://HOST:9443/admin with login, password and current code. Never grant direct network access to the API. It trusts the proxy headers in this profile. Nginx on 8443 permits only customer and test payment routes. A separate 9443 listener requires a staff certificate. Rotate by provisioning replacement keys, certificates and accounts and retiring old accounts. Re-enroll authenticators before retiring their encryption key.
+
+## Operator controls and workflow
+
+|Control|Action and effect|
+|---|---|
+|Emergency pause|Owner dashboard or POST /controls with JSON {"name":"paused","value":true}. Stops new orders, claim renewals, publication of results, checkout initialization, approvals and downloads. Verified receipts may still be recorded. Review pending orders before resuming with false.|
+|Operating limits|Owner POST /controls with {"name":"daily_limit","value":25} for an example UTC cap. Set the approved cap before intake. The accepted range is 1 to 1000. No default daily cap.|
+|Payments|Off in private Compose. A separate test overlay requires explicit USD test eligibility. No live switch exists.|
+|Campaigns and publication|No outbound sends, external product publishing or commercial activation in the private profile. These remain release decisions.|
+|Exceptions|Inspect Production jobs, Reconciliation, Provider status and Audit. Correct the underlying problem before Retry. Reopen delivered orders only after recipient checks.|
+|Monitoring|Check service health, queue, claim ownership, disk space, denied logins and support alerts. Worker health is nonzero for stale heartbeat or unresolved job failure. The dashboard shows urgent tickets. Health checks alone do not restart a hung process.|
+|Security and support|Review current tickets, security events and audit records. Operator POST /resolve with a ticket ID after manual review. Immediate priority applies to financial disputes, security and sensitive requests. Other tickets escalate after 24 hours. There is no external alert delivery.|
+
+The worker polls once per idle second and performs local cleanup of expired sessions, grants and throttles at most once per minute. No external scheduling was created. It claims work for 120 seconds and renews every four seconds during conversion. Jobs remain retryable after process loss. An expired or replaced claimant cannot commit. A first verified result and its metadata are committed together. Recovery reissues access to those bytes without conversion. CPU, file, descriptor and address-space limits apply to child processes. The worker has no Docker network, an ephemeral temporary filesystem and process-group cleanup. Conversion allows local Unix IPC only. The child still shares the worker's filesystem permissions. Accept only trusted templates and validated fields. Do not allow uploads.
+
+### Private API walkthrough
+
+Send JSON to POST /login with login, password and code when enrolled. Use the returned session as an Authorization Bearer token, never in URLs. Sessions expire after 900 seconds, rotate on login and are revoked by POST /logout. Login throttling uses the trusted peer and login name. Use different accounts to check cross-customer denial.
+
+1. As a customer submit POST /orders with X-Kind product or service, X-Offer set to a reviewed ID, and optional X-Format. Supply an empty body for pricing-v1. For services supply the closed JSON fields documented in production/README.md. Use synthetic data only. XLSX applies to pricing-v1 and planner-v1. DOCX applies to brief-v1 and billing-v1. PDF and ZIP work for all four. Lowercase extension names are required. Omit X-Format for the original editable format.
+2. GET /my-orders shows only the caller's orders. POST /support accepts id and a supported topic such as Download failure. Use the private test payment path only after authorization. The disposable test script injects its own receipt in an isolated volume. The private API has no simulation endpoint.
+3. After verified payment and quality checks, an operator approves the order and passes the ten-minute grant to the verified recipient through an authorized secure channel. GET /download/ORDER_ID requires both the customer's own session and the X-Grant header. The response carries X-Artifact-SHA256. Interrupted downloads require operator review and Reopen. The customer interface here is an API. The standalone growth storefront remains a synthetic demonstration.
+
+## Payments and Nigerian merchant checks
+
+The owner allowed USD or naira. Use the existing USD catalogue without conversion. Pricing, planner, brief and billing remain USD 7, 12, 9 and 6 respectively. Values sent to the provider are 700, 1200, 900 and 600 cents. No NGN price list has been invented.
+
+The [Paystack OpenAPI source](https://github.com/PaystackOSS/openapi/blob/e12cea91b1c122a147d9af60b44e093348906dc7/dist/paystack.yaml) documents bearer credentials, initialization fields, currency subunits, the USD currency option and transaction verification. The [official PHP event handler](https://github.com/PaystackOSS/paystack-php/blob/9b107607323d13d2fde48cea7a753dd2a5bbf58b/src/Paystack/Event.php) verifies X-Paystack-Signature using HMAC-SHA512 over the raw body. Direct support and documentation pages were unavailable from the build network. API currency support does not establish eligibility for this merchant.
+
+Before enabling test transport, verify current Nigerian business registration and identity requirements, permitted product category, settlement account, USD acceptance and settlement eligibility, cross-border restrictions, charges, disputes and refunds directly with Paystack. No account was inspected. Only after owner authorization and confirmed USD test access, mount paystack.test externally and add -f deploy/paystack-test.yaml after the private Compose file. Never configure a live key. The default local endpoint cannot receive public provider callbacks. Approve an isolated test forwarding route separately.
+
+POST /checkout takes the customer's pending order id and email. Server-side initialization reserves the reference before sending. Uncertain responses require reconciliation, never a blind duplicate initialization. POST /paystack-test authenticates raw events, verifies success with the provider and checks reference, test domain, amount, currency and prior processing. Staff POST /reconcile accepts id. A mismatched or unresolved payment requires review. No live refunds or chargeback automation.
+
+## Encrypted recovery
+
+Stop all writers. Set BACKUP_KEY_FILE to an external, protected file containing 32 random bytes encoded as 64 hex characters. Use an encrypted local workspace or private temporary filesystem with enough free space. Work on the actual volume using the matching application revision. Never use the MFA key as a backup key.
+
+```sh
+python vault.py backup /data/state.db /backup/release.afb
+python vault.py restore /backup/release.afb /data/rehearsal.db
+```
+
+The streaming AES-256-GCM archive must authenticate before SQLite opens the recovered database. Outputs must be new paths. Check foreign keys, artifact hashes, bindings and outstanding receipts. Restoration expires leases and grants, clears sessions, disables accounts and pauses the encrypted restore. Verify the owner independently and use python access.py recover LOGIN to set fresh credentials for a disabled account while retaining its original ID and order ownership. Recover customers only after identity checks. Reconcile identities before resuming. Preserve the original volume and matching image pair. For rollback stop writers and switch all services back to the matching previous images and volume together. Reconcile any payments recorded since the snapshot. Store independent encrypted copies off-host and run regular restoration drills. Use maintenance.py purge only with an approved retention cutoff. No automatic destruction or off-site transfer is enabled.
+
+## Zero-additional-budget hosting
+
+|Option|Assessment|
+|---|---|
+|Existing private Linux host|Recommended for private operation if already available. Requires persistent local disk, backups, sufficient CPU and RAM for the worker, a trusted certificate and a responsible operator. Electricity, connectivity, maintenance and storage still have costs.|
+|[Cloudflare Pages free tier](https://developers.cloudflare.com/pages/platform/limits/)|One concurrent build and 500 builds per month in the reviewed documentation. Suitable only for static assets here. It cannot host this long-running Docker worker and local SQLite volume.|
+|[GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)|GitHub excludes using Pages as free hosting for online businesses and e-commerce. Unsuitable for this application.|
+
+No zero-cost public production host was verified. Domain renewal, redundant storage, monitoring, availability and payment fees must be budgeted or supplied by existing approved infrastructure. No trial, paid service or public deployment was activated.
+
+## Verification and release gates
+
+- [x] Synthetic checkout, durable retries, authorization, backup authentication and disabled-account recovery tested locally.
+- [x] Desktop and mobile Chromium sandbox journeys for all four offers. Offline worker delivered XLSX, DOCX, PDF and ZIP and recovered the original bytes.
+- [x] Disposable private Compose with test certificates checked staff certificate enforcement, TOTP, pause, customer isolation, XLSX delivery, grant replay denial and logout.
+- [ ] Verify container CPU, memory and process enforcement on the intended host. This rootless test host lacks full cgroup enforcement. Rehearse full-volume restore and rollback there and verify external alerts.
+- [ ] Review pending integration changes, complete dependency and security review, configure trusted certificates and approve identity, support, retention and recovery procedures.
+- [ ] Confirm Nigerian merchant eligibility and run authorized provider tests including callbacks and reconciliation. All recorded payment tests use synthetic data.
+- [ ] Obtain separate owner authorization before any public deployment, campaign, catalogue publication or live payment work.

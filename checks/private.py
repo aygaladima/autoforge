@@ -1,0 +1,115 @@
+"""Disposable TLS and private checkout exercise. No external services or real keys."""
+from http.client import HTTPSConnection
+import json
+import os
+from pathlib import Path
+import secrets
+import ssl
+import subprocess
+import tempfile
+import time
+
+from cryptography.fernet import Fernet
+import pyotp
+
+
+def cert(*args):
+    subprocess.run(["openssl",*args],cwd=root,check=True,capture_output=True)
+
+
+def compose(*args, data=None):
+    subprocess.run(["docker","compose","-p",project,"-f","compose.private.yaml",*args],
+                   env=dict(os.environ,FORGE_SECRETS=str(root)),input=data,check=True)
+
+
+def request(path, body=None, *, admin=False, session="", headers=None, expected=200, no_cert=False):
+    ctx = ssl.create_default_context(cafile=str(root/"chain.pem"))
+    if admin and not no_cert:
+        ctx.load_cert_chain(root/"staff.pem", root/"staff.key")
+    conn = HTTPSConnection("127.0.0.1",9443 if admin else 8443,context=ctx,timeout=30)
+    conn.request("GET" if body is None else "POST",path,
+                 None if body is None else (b"" if body == "" else json.dumps(body)),
+                 {"Authorization":"Bearer "+session,**(headers or {})})
+    response = conn.getresponse()
+    raw = response.read()
+    conn.close()
+    assert response.status == expected, (path,response.status,expected)
+    if expected != 200 and expected != 201:
+        return
+    return json.loads(raw) if response.getheader("Content-Type")=="application/json" else raw
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    project = "afcheck"+secrets.token_hex(5)
+    for name in ("chain","staff-ca"):
+        cert("req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN="+name,
+             "-addext","subjectAltName=IP:127.0.0.1","-keyout",name+".key","-out",name+".pem")
+    (root/"chain.key").rename(root/"key.pem")
+    cert("req","-newkey","rsa:2048","-nodes","-subj","/CN=test-operator",
+         "-keyout","staff.key","-out","staff.csr")
+    cert("x509","-req","-in","staff.csr","-CA","staff-ca.pem","-CAkey","staff-ca.key",
+         "-CAcreateserial","-days","1","-out","staff.pem")
+    (root/"mfa.key").write_bytes(Fernet.generate_key())
+    for f in ("chain.pem","staff-ca.pem","key.pem","mfa.key"):
+        (root/f).chmod(0o444)
+    try:
+        compose("up","-d","--wait","--wait-timeout","120")
+        pwd = secrets.token_urlsafe(30)
+        seed = pyotp.random_base32()
+        provision = f"""
+import access,os
+from integration import application
+db=application(os.environ['DB']).db
+access.enroll(db,'owner','owner',{pwd!r},{seed!r})
+for name in ['alice','bob']:
+    access.enroll(db,name,'customer',{pwd!r})
+"""
+        compose("exec","-T","api","python","-",data=provision.encode())
+        request("/admin",expected=404)
+        request("/admin",admin=True,no_cert=True,expected=400)
+        def login(name,staff=False):
+            return request("/login",dict(login=name,password=pwd,code=pyotp.TOTP(seed).now() if staff else ""),
+                           admin=staff)["session"]
+        owner = login("owner",True)
+        alice = login("alice")
+        bob = login("bob")
+        request("/overview",admin=True,session=alice,expected=403)
+        request("/my-orders",session=owner,expected=403)
+        request("/controls",{"name":"paused","value":True},admin=True,session=owner)
+        headers={"X-Offer":"pricing-v1","X-Format":"xlsx"}
+        request("/orders","",session=alice,headers=headers,expected=400)
+        request("/controls",{"name":"paused","value":False},admin=True,session=owner)
+        # Product intake has no requirements, so the request body is empty.
+        order = request("/orders","",session=alice,headers=headers,expected=201)
+        oid=order["id"]
+        assert not request("/my-orders",session=bob)
+        assert request("/my-orders",session=alice)[0]["id"]==oid
+        request("/simulate",{},admin=True,session=owner,expected=404)
+        # Simulate a verified receipt directly inside this disposable test DB.
+        compose("exec","-T","api","python","-",data=f"""
+from integration import application
+import os
+s=application(os.environ['DB'])
+s.record_verified(dict(id='synthetic',order_id={oid!r},amount=700,currency='USD',status='verified'))
+""".encode())
+        for _ in range(120):
+            row = request("/my-orders",session=alice)[0]
+            if row["status"] in ("ready","exception"):
+                break
+            time.sleep(2)
+        assert row["status"]=="ready",row["status"]
+        token=request("/approve/"+oid,{},session=owner,admin=True)["token"]
+        grant={"X-Grant":token}
+        request("/download/"+oid,session=bob,headers=grant,expected=403)
+        data=request("/download/"+oid,session=alice,headers=grant)
+        assert data.startswith(b"PK")
+        request("/download/"+oid,session=alice,headers=grant,expected=403)
+        request("/logout",{},session=alice)
+        request("/my-orders",session=alice,expected=403)
+        print("PASS TLS, staff mTLS, MFA, customer isolation, pause, XLSX, grant replay and logout")
+    except Exception:
+        compose("logs","--tail","8","edge","api","worker")
+        raise
+    finally:
+        compose("down","-v")

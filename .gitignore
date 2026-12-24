@@ -162,3 +162,9 @@ __pycache__/
 
 *.backup
 *.sqlite*
+
+# External private deployment material
+*.key
+*.pem
+*.afb
+paystack.test

@@ -31,3 +31,7 @@ Default discovery ran 68 tests including the optional export test skipped by def
 ## Private operation milestone after owner merge of PR #7
 
 Based on 069996c including #5 and #6. Retained original v1 contracts and adapter modules. Commercial exports use production.exports.package in a bounded subprocess with independent lease renewal. Private accounts, customer-bound grants, pause, ticket escalation, encrypted recovery and opt-in USD Paystack test transport are documented in RELEASE.md. Local browser, offline format and disposable TLS Compose checks passed using synthetic payments. No public deployment, paid service or live transaction. Pending #8 and #9 are separate reviews.
+
+### Clean verification of 80f0142
+
+Discovery ran 77 tests with one optional skip. The skipped Office round trip passed separately in the networkless worker. All 12 growth listing checks passed separately. Browser journeys and all four commercial exports passed from a detached checkout. The follow-up checks/restore.py drill used two disposable Compose workers. The second restored the encrypted backup, verified revocation, recovered the original customer ID and completed an abandoned service without resubmitting fields. Both orders downloaded successfully. Deployment on the intended host remains pending.

@@ -15,10 +15,11 @@ python -m unittest growth.check_listings -v
 docker build -t autoforge-sandbox:local .
 docker build -f Dockerfile.worker -t autoforge-worker:local .
 docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=256m --cap-drop ALL -e PYTHONPATH=/app autoforge-worker:local python checks/exports.py
+python checks/restore.py
 python checks/private.py
 ```
 
-The last command creates a temporary project, private test certificates and synthetic accounts, binds only to loopback, then removes its own volumes. Ports 8443 and 9443 must be free. A builder behind a private CA may need the BuildKit option from OPERATIONS.md for both builds. The worker image copies the application and Python packages from the API build and installs LibreOffice, fonts, libseccomp and Poppler. The default sandbox image has no converter.
+The restore check runs two isolated worker containers against a disposable volume, recovers to a new database and removes its test volume. It verifies a completed service and an interrupted service without resupplying customer fields. The last command creates a temporary project, private test certificates and synthetic accounts, binds only to loopback, then removes its own volumes. Ports 8443 and 9443 must be free. A builder behind a private CA may need the BuildKit option from OPERATIONS.md for both builds. The worker image copies the application and Python packages from the API build and installs LibreOffice, fonts, libseccomp and Poppler. The default sandbox image has no converter.
 
 ### Prepare a persistent private instance
 
@@ -95,6 +96,7 @@ No zero-cost public production host was verified. Domain renewal, redundant stor
 
 - [x] Synthetic checkout, durable retries, authorization, backup authentication and disabled-account recovery tested locally.
 - [x] Desktop and mobile Chromium sandbox journeys for all four offers. Offline worker delivered XLSX, DOCX, PDF and ZIP and recovered the original bytes.
+- [x] Encrypted Compose recovery drill passed with old credentials disabled, grants revoked and two authorized downloads after recovery.
 - [x] Disposable private Compose with test certificates checked staff certificate enforcement, TOTP, pause, customer isolation, XLSX delivery, grant replay denial and logout.
 - [ ] Verify container CPU, memory and process enforcement on the intended host. This rootless test host lacks full cgroup enforcement. Rehearse full-volume restore and rollback there and verify external alerts.
 - [ ] Review pending integration changes, complete dependency and security review, configure trusted certificates and approve identity, support, retention and recovery procedures.

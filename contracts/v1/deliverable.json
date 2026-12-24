@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "deliverable",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "production_job_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "quality": {
+      "type": "string",
+      "enum": [
+        "passed",
+        "failed"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "production_job_id",
+    "quality"
+  ],
+  "additionalProperties": false
+}

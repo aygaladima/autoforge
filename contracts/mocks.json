@@ -1,0 +1,55 @@
+{
+  "product": {
+    "id": "p1",
+    "title": "Guide",
+    "amount": 500,
+    "currency": "USD"
+  },
+  "service": {
+    "id": "s1",
+    "title": "Review",
+    "amount": 900,
+    "currency": "USD"
+  },
+  "customer": {
+    "id": "c1"
+  },
+  "order": {
+    "id": "o1",
+    "customer_id": "c1",
+    "kind": "product",
+    "offer_id": "p1",
+    "amount": 500,
+    "currency": "USD",
+    "status": "pending"
+  },
+  "payment": {
+    "id": "e1",
+    "order_id": "o1",
+    "amount": 500,
+    "currency": "USD",
+    "status": "verified"
+  },
+  "production_job": {
+    "id": "j1",
+    "order_id": "o1",
+    "status": "queued",
+    "attempts": 0
+  },
+  "deliverable": {
+    "id": "d1",
+    "production_job_id": "j1",
+    "quality": "passed"
+  },
+  "marketing_campaign": {
+    "id": "m1",
+    "kind": "product",
+    "offer_id": "p1",
+    "status": "draft"
+  },
+  "audit_event": {
+    "id": "a1",
+    "order_id": "o1",
+    "action": "created"
+  }
+}

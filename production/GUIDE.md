@@ -2,7 +2,7 @@
 
 Version 1.0 · Review copy
 
-Open .fods in LibreOffice Calc and .fodt in LibreOffice Writer. Save a working copy first. Use Save As to keep a normal .ods or .odt copy if preferred. Excel and Word compatibility has not been tested.
+Open .fods in LibreOffice Calc and .fodt in LibreOffice Writer. Save a working copy first. Use Save As to keep a normal .ods or .odt copy if preferred. The converted files were checked in LibreOffice. Native Excel and Word testing is pending.
 
 ## Plan prices
 
@@ -20,3 +20,15 @@ Check names, references, dates and scope. Confirm the acceptance criteria with y
 ## Proposed customer licence
 
 Subject to approval, one purchasing business may edit, print and back up the files for internal use and share completed briefs, quotations and invoices with its clients. Do not resell or redistribute the templates. Keep a private backup. No third-party software or fonts are bundled.
+
+## Choose your file
+
+The sandbox storefront supplies one editable OpenDocument. If you received a review ZIP, extract it into a new private folder first. The ZIP includes this guide and three versions of the same order.
+
+- Planner.fods or Document.fodt is the editable original. Keep this copy unchanged.
+- Planner.xlsx or Document.docx is an editable conversion for compatible Office software. Open one version and use it as your working copy. Edits do not sync between files.
+- The PDF shows the values at export time. Check the order reference and document type before using it. Export a fresh PDF after making edits.
+
+Check the sample planner by changing notebook units from 20 to 30 in a copy. Gross profit should rise from 70.00 to 105.00 and the total from 366.00 to 401.00. Undo the change before entering your own figures.
+
+If the order reference is wrong, a file is missing, or an application requests macros, stop and contact the seller with the order reference only. No macros are required. Keep private documents out of public support messages.

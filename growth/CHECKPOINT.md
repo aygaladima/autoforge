@@ -36,3 +36,23 @@ PR #2 merged to main at fb90941. Verified ancestry and fast-forward checks on gr
 Implementation 2321fe9 on growth-engine updates listings.py, web.py, views.py, test_web.py, check_listings.py and README.md. A single combined_growth callback now composes the reviewed template catalogue with the legacy fixtures. The private storefront uses Core tick and exposes preparing and failure states. Agent 2's guide is linked beside template downloads. All 26 discovery tests passed. All 19 overlapping production and joint tests passed against product-engine 00ea806. Chromium passed at 375 and 1280 pixels in both modes. The pricing workbook survived a simulated job failure and database reopen with the five-second deadline enforced. Fixture recovery after the final retry preserved one receipt.
 
 Agent 1 integration request is in growth/README.md. Service requirements are still volatile. Keep independent worker service checkout disabled until Core persists and reloads the validated binding. No shared or production files changed. Next execute the synchronization block above and run the updated joint commands against PR #4. Once a Core binding loader is available, exercise a service across restart without manually restoring any fields.
+
+## Phase 2 · 24 December 2026 · Africa/Lagos
+
+Branch growth-engine fast-forwarded from 8b1bb18 to integrated main 51d5364 after PRs #3 and #4 merged. [Growth PR #6](https://github.com/aygaladima/autoforge/pull/6) contains implementation be17e7a and this checkpoint. Run git rev-parse HEAD for the checkpoint revision. No shared files modified. [Product PR #5](https://github.com/aygaladima/autoforge/pull/5) is under separate review. No other open PR listed at the last check.
+
+* The CLI now defaults to the reviewed template catalogue. The original journeys remain available with --fixtures-only. Changes to web.py, listings.py, views.py, style.css and discovery.py cover keyboard navigation, responsive layouts, original articles, linked discovery, server-held selections, confirmation and simulated receipt display.
+* consent.py, workflow.py, research.py, notices.json, adapter.py and support.py cover on-site preferences and withdrawal, private campaign drafts, synthetic procurement screening, source attribution, paid order states and escalation. README.md and LAUNCH.md contain operating steps, evidence gates, proposed policies and connection requirements.
+* browser.py, check_listings.py, test_combined.py, test_web.py and test_workflow.py verify the changes. Discovery passed 51 tests including 12 combined checks. Chromium passed both modes at 320, 375 and 1280 pixels including keyboard skip, heading and label checks. This is partial accessibility coverage. Verified three inactive editorial drafts with zero visitors and zero sales. The independent synthetic purchase rehearsal delivered one file. Isolated PR #5 export at ebc89d1 passed 22 overlapping production and combined checks. No changes to production catalogue or callbacks. Continue offering Flat OpenDocument only.
+* No public source was queried, customer contacted, email integration tested, live payment activated or external launch performed. No known failing checks locally. Consent is session-scoped and applies only to visible tips. All data is synthetic. The production branch's Office and PDF exports are outside the order path. Unverified eligibility, retention, policy approvals and binary handling remain release blockers.
+* Main still lacks durable service bindings. The simulated service path is single-process only. Agent 1 owns the storage and deployment interface. Next run after verifying the cutoff date, execute the following from the repository root.
+
+```sh
+git status -sb && git fetch origin main && gh pr list && gh pr view 6 --comments
+cat AGENTS.md ARCHITECTURE.md BOARD.md CHECKPOINT.md growth/CHECKPOINT.md
+git diff HEAD...origin/main -- core.py app.py adapters.py production
+python -m unittest discover -v
+python -m growth.browser --production-demo
+```
+
+When the reviewed Core loader is present, replace the volatile handoff through that interface and test each service through checkout, process restart, binding lookup, quality validation, receipt attribution, scoped download and replay rejection. Do not manually restore fields in the success test. Verify a missing snapshot fails without emitting a file. Keep the January 8, 2027 Africa/Lagos cutoff.

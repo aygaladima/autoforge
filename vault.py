@@ -72,7 +72,7 @@ def verify(src, key):
             if db.execute("""SELECT 1 WHERE
                 NOT EXISTS (SELECT 1 FROM controls WHERE name='paused' AND value='1')
                 OR EXISTS (SELECT 1 FROM accounts WHERE enabled)
-                OR EXISTS (SELECT 1 FROM controls WHERE name LIKE 'auto.%')
+                OR EXISTS (SELECT 1 FROM controls WHERE name LIKE 'auto.%' OR name='usd_window')
                 OR EXISTS (SELECT 1 FROM sessions) OR EXISTS (SELECT 1 FROM shop_sessions)
                 OR EXISTS (SELECT 1 FROM heartbeat) OR EXISTS (SELECT 1 FROM claims WHERE until!=0)
                 OR EXISTS (SELECT 1 FROM files WHERE token_hash IS NOT NULL OR expires IS NOT NULL)

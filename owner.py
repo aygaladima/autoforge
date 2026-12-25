@@ -24,7 +24,7 @@ def emergency(db):
         db.execute("INSERT OR REPLACE INTO controls VALUES('paused','1')")
         db.execute("DELETE FROM sessions")
         db.execute("UPDATE files SET token_hash=NULL, expires=NULL")
-        db.execute("DELETE FROM controls WHERE name LIKE 'auto.%'")
+        db.execute("DELETE FROM controls WHERE name LIKE 'auto.%' OR name='usd_window'")
         access.audit(db,"local-host","emergency pause and revoke")
 
 

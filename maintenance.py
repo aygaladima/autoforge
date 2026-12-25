@@ -66,7 +66,7 @@ def _copy(source, target, restore):
                 db.execute("DELETE FROM heartbeat")
                 db.execute("UPDATE claims SET until=0")
                 db.execute("DELETE FROM shop_sessions")
-                db.execute("DELETE FROM controls WHERE name LIKE 'auto.%'")
+                db.execute("DELETE FROM controls WHERE name LIKE 'auto.%' OR name='usd_window'")
                 db.execute("DELETE FROM sessions")
                 db.execute("UPDATE accounts SET enabled=0")
     finally:

@@ -2,6 +2,7 @@
 import access
 import readiness
 import payments
+import settlement
 import merchant
 import operations
 import hmac
@@ -77,7 +78,7 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
             return data
 
         def dispatch(self):
-            paystack = (fixture or merchant.current()) if restricted else None
+            paystack = (fixture or merchant.enabled(store.db)) if restricted else None
             modes = ["USD"] if paystack else []
             route = self.command, self.path
             auth = self.headers.get("Authorization", "")
@@ -225,6 +226,13 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                         orders=store.dashboard(), reports=reports(store), offers=[dict(kind=k, **v) for (k, _), v in store.offers.items()]))
                 if not operator and not customer:
                     raise PermissionError()
+                if route == ("POST","/payment-window") and actor and restricted:
+                    merchant.select(store.db,actor,self.payload()["allow"])
+                    return self.reply(200,{})
+                if route == ("POST","/payment-case") and actor and restricted:
+                    data = self.payload()
+                    settlement.decide(store,actor,data["case"],data["outcome"],data["order"])
+                    return self.reply(200,{})
                 if route == ("POST","/resolve") and actor and operator:
                     operations.resolve(store,actor,self.payload()["ticket"])
                     return self.reply(200,{})

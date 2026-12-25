@@ -39,3 +39,7 @@
 - Agent 2 retains production ownership. Preserve pricing, planner, brief and both billing variants, editable originals and review guides. Confirm provenance of any separate TemplateForge collections, native Office compatibility and owner approval of licence terms before publication.
 - Agent 3 retains growth ownership. Preserve the USD prices and the no-send boundary. Three local guide drafts are covered by the offline owner rehearsal. Actual acquisition, public pages, recipient data and support dispatch require separate review and authorization.
 - The v1 contracts and production and growth modules are unchanged by the configuration milestone. Use checks/rehearse.py with the matching offline worker. Handover cutoff remains January 8, 2027 Africa/Lagos.
+
+## After the PR #13 merge
+
+Main e08c3ec includes the owner USD policy. Agent 1 added the offline installation check and temporary encrypted restore verification. The default private deployment stays isolated and payment-free. No v1 contract, product or growth interface changed. Agent 2 and Agent 3 can continue using the existing review packages and consent rehearsal. Keep separate TemplateForge provenance, actual provider tests, off-host recovery and commercial rights open until evidence is supplied.

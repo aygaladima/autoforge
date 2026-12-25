@@ -40,6 +40,13 @@ class OwnerDesk(unittest.TestCase):
         now = datetime(2027, 1, 4, 10, tzinfo=LAGOS)
         self.assertFalse(campaign_pass(db, now)["decisions"])
         run(db, "start")
+        db.execute("""CREATE TRIGGER fail_log BEFORE INSERT ON log WHEN NEW.action='edition'
+                      BEGIN SELECT RAISE(ABORT, 'interrupted'); END""")
+        with self.assertRaises(sqlite3.IntegrityError):
+            campaign_pass(db, now)
+        self.assertFalse(db.execute("SELECT * FROM editions").fetchall())
+        self.assertFalse(db.execute("SELECT * FROM drafts").fetchall())
+        db.execute("DROP TRIGGER fail_log")
         result = campaign_pass(db, now)
         self.assertEqual(result["decisions"], {"owner review": 1})
         self.assertFalse(result["sent"])

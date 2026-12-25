@@ -9,12 +9,12 @@ import sqlite3
 import time
 
 from growth.calendar_review import execute
-from growth.outreach import PURPOSE, enabled, run
+from growth.outreach import PURPOSE, prepare_draft
 from growth.support import ESCALATE
 from production import INDEX
 
 USD = {"pricing-v1": 700, "planner-v1": 1200, "brief-v1": 900, "billing-v1": 600}
-OFF_FLAGS = ("PAYSTACK_USD_TEST", "PAYSTACK_NGN_TEST", "PAYSTACK_FILE",
+OFF_FLAGS = ("PAYSTACK_USD_TEST", "PAYSTACK_NGN_TEST", "PAYSTACK_FILE", "PAYSTACK_APPROVAL_FILE",
              "NGN_PRICES_FILE", "STRIPE_TEST_SECRET")
 
 
@@ -31,18 +31,19 @@ def check():
 def campaign_pass(db, now=None):
     """Prepare due editorial and opt-in drafts. No transport. Recheck each decision."""
     check()
-    calendar = execute(db, "due", now=now)
     counts = Counter()
-    for edition in calendar["reviews"]:
-        key = edition["offer"]
+
+    def prepare(db, key):
         people = db.execute("""SELECT person FROM consent WHERE state='confirmed' AND purpose=?
             AND NOT EXISTS (SELECT 1 FROM drafts WHERE drafts.person=consent.person AND campaign=?)
             ORDER BY person""", (PURPOSE, key)).fetchall()
         for person, in people:
-            if not enabled(db, "global") or not enabled(db, key):
-                break
-            decision = run(db, "draft", person, key)
-            counts[decision["result"]] += 1
+            decision = prepare_draft(db, person, key)
+            db.execute("INSERT INTO log(action,subject,result) VALUES('draft',?,?)",
+                       (person + " " + key, decision))
+            counts[decision] += 1
+
+    calendar = execute(db, "due", now=now, on_edition=prepare)
     return dict(mode="synthetic only", sent=False, published=False, decisions=dict(counts),
                 editions=calendar["reviews"], register=execute(db, "report"))
 

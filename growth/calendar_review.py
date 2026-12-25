@@ -13,7 +13,7 @@ from growth.outreach import CAMPAIGNS, enabled
 LAGOS = ZoneInfo("Africa/Lagos")
 
 
-def execute(db, action, campaign=None, weekday=None, hour=None, *, now=None):
+def execute(db, action, campaign=None, weekday=None, hour=None, *, now=None, on_edition=None):
     if action not in ("set", "remove", "due", "report"):
         raise ValueError
     if action in ("set", "remove"):
@@ -44,6 +44,8 @@ def execute(db, action, campaign=None, weekday=None, hour=None, *, now=None):
                 if not enabled(db, "global") or not enabled(db, key):
                     continue
                 if db.execute("INSERT OR IGNORE INTO editions VALUES(?,?)", (key, week)).rowcount:
+                    if on_edition is not None:
+                        on_edition(db, key)
                     path, title, summary = CAMPAIGNS[key]
                     result["reviews"].append(dict(offer=key, week=week, path=path, title=title, summary=summary))
                     db.execute("INSERT INTO log(action,subject,result) VALUES('edition',?,?)", (key, week))

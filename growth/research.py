@@ -21,7 +21,7 @@ def unique(pairs):
     return result
 
 
-def screen(raw, source="synthetic"):
+def latest_releases(raw, source):
     if source not in ("synthetic", "contracts-finder") or not 0 < len(raw) <= 1_048_576:
         raise ValueError("Expected one bounded release package")
     package = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
@@ -41,6 +41,14 @@ def screen(raw, source="synthetic"):
         if ocid not in latest or stamp > latest[ocid][0]:
             latest[ocid] = stamp, release
 
+    return latest
+
+
+def screen(raw, source="synthetic"):
+    return matches(latest_releases(raw, source), source)
+
+
+def matches(latest, source):
     results = []
     for ocid, (stamp, release) in sorted(latest.items()):
         tender = release.get("tender", {})

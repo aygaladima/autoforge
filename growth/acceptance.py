@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright, expect
 
 import access
 import artifacts
-from growth.private_journey import transport
+from growth.fixture import transport
 from integration import application
 import payments
 from production import INDEX, render

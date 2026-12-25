@@ -29,6 +29,24 @@ class MerchantPolicy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 merchant.provision(folder,1)
 
+    def test_owner_switch(self):
+        store=application(":memory:")
+        self.addCleanup(store.db.close)
+        actor=dict(role="owner",id="owner")
+        self.assertIsNone(merchant.enabled(store.db))
+        with self.assertRaises(PermissionError):
+            merchant.select(store.db,dict(role="operator"),True)
+        merchant.select(store.db,actor,True)
+        self.assertEqual(merchant.enabled(store.db),self.secret)
+        self.assertNotIn(merchant.window(),json.dumps(reports(store)))
+        policy=json.loads(self.policy.read_text())
+        policy["expires"]-=5
+        self.policy.write_text(json.dumps(policy))
+        self.assertIsNone(merchant.enabled(store.db))
+        merchant.select(store.db,actor,True)
+        owner.emergency(store.db)
+        self.assertIsNone(merchant.enabled(store.db))
+
     def test_owner_window(self):
         self.assertEqual(self.key.stat().st_mode & 0o777,0o600)
         self.assertEqual(owner.payments(),(["USD"],{}))

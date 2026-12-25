@@ -22,4 +22,9 @@ CREATE TABLE IF NOT EXISTS throttles(bucket TEXT PRIMARY KEY, starts INTEGER, hi
 CREATE TABLE IF NOT EXISTS checkout(oid TEXT PRIMARY KEY REFERENCES orders, provider TEXT, state TEXT);
 CREATE TABLE IF NOT EXISTS tickets(id TEXT PRIMARY KEY,oid TEXT REFERENCES orders,topic TEXT,priority TEXT,created INTEGER,resolved_by TEXT REFERENCES accounts);
 CREATE TABLE IF NOT EXISTS order_requests(customer TEXT NOT NULL, request_key TEXT NOT NULL, fingerprint TEXT NOT NULL, oid TEXT UNIQUE REFERENCES orders, PRIMARY KEY(customer,request_key));
+CREATE TABLE IF NOT EXISTS payment_cases(
+ id TEXT PRIMARY KEY, oid TEXT REFERENCES orders, topic TEXT NOT NULL,
+ received TEXT DEFAULT CURRENT_TIMESTAMP, outcome TEXT CHECK(outcome IN ('cleared','refunded','lost','unrelated')),
+ reviewer TEXT REFERENCES accounts, reviewed TEXT);
+CREATE INDEX IF NOT EXISTS payment_case_order ON payment_cases(oid,outcome);
 COMMIT;

@@ -12,14 +12,14 @@
 |P0 Agent 1|Durable requirements and independent worker|Restart, retry, restore, invalid binding and duplicate payment tests|Implemented on core-automation|
 |P0 Agent 2 with Agent 1|PR #5 export compatibility|Inspect binary envelope, verify document quality, agree isolated converter budget|PR #5 merged on main, offline exports preserved|
 |P0 Agent 3 with Agent 1|PR #6 storefront review|Preserve server-owned customer and fields at final confirmation, replay end-to-end checks|PR #6 merged on main, integrated checkout in #7|
-|P1 Agent 1|Paystack NGN verification|Obtain authorized test order at approved price and verify against provider|Synthetic transport only|
+|P1 Agent 1|Paystack USD verification|Merchant approval, USD eligibility and separate owner test authorization|Under review, synthetic transport only|
 
 ## Phase 3 on integrated main 069996c
 
 - Agent 1 implemented private accounts, offline per-order conversion, recovery and test checkout. See RELEASE.md for verified scope and remaining approval gates.
 - Historical review of #9 concluded with replacement #11. Keep a single lease and a single durable artifact. Leave sandbox bundle mode out of private operation.
 - Agent 3 storefront journeys from #8 are integrated. Keep the demonstration separate from customer credentials.
-- Owner permitted USD or NGN. Existing USD prices retained. Merchant eligibility and provider tests remain pending.
+- Owner later selected USD and disabled NGN. Existing USD prices retained. Merchant eligibility and provider tests remain pending.
 
 ## Phase 4 reconciliation
 
@@ -32,3 +32,10 @@
 - Main fd7188d includes #12 and incorporates #8. #9 is superseded. No independent merge of either branch.
 - Private candidate covers owner-guided setup, per-offer intake and delivery approvals, emergency revocation, profile separation, mTLS monitoring and encrypted rollback.
 - OWNER.md is the installation entry point. ACCEPTANCE.md is the activation decision record. Historical checkpoints document earlier states only. Commercial approval is still withheld.
+
+## Owner configuration, 25 December 2026
+
+- Agent 1 owns the private USD checkout policy, stalled-checkout alerts and disposable offline acceptance. Keep checkout closed during Paystack review. Test approval, live activation and public deployment are separate decisions. No paid infrastructure or external communication.
+- Agent 2 retains production ownership. Preserve pricing, planner, brief and both billing variants, editable originals and review guides. Confirm provenance of any separate TemplateForge collections, native Office compatibility and owner approval of licence terms before publication.
+- Agent 3 retains growth ownership. Preserve the USD prices and the no-send boundary. Three local guide drafts are covered by the offline owner rehearsal. Actual acquisition, public pages, recipient data and support dispatch require separate review and authorization.
+- The v1 contracts and production and growth modules are unchanged by the configuration milestone. Use checks/rehearse.py with the matching offline worker. Handover cutoff remains January 8, 2027 Africa/Lagos.

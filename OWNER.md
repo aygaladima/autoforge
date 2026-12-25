@@ -82,7 +82,7 @@ Customers use the private hostname on port 8443 at /. Select a template and file
 
 ## 5. Keep payment and publication off
 
-The existing USD catalogue uses 7, 12, 9 and 6 dollars for pricing, planner, brief and billing. An approved external NGN file supplies whole kobo prices directly. No exchange rates are calculated. The current owner configuration has no verified provider account. Do not request, store or use a live key. See [merchant checks and test-only overlays](RELEASE.md#nigerian-merchant-and-pricing-gates) only after separate authorization. Rerunning setup changes the intake and automation settings and pauses operations. It never enables a provider.
+The existing USD catalogue uses 7, 12, 9 and 6 dollars for pricing, planner, brief and billing. Paystack is the selected processor. Merchant review is pending. Leave all payment overlays off. The private profile refuses NGN configuration and never converts prices. Do not request, store or use a live key. See [merchant checks and test-only overlays](RELEASE.md#nigerian-merchant-and-pricing-gates) only after separate authorization. Rerunning setup changes the intake and automation settings and pauses operations. It never enables a provider.
 
 ## 6. Daily checks and emergencies
 
@@ -110,6 +110,20 @@ On a separate trusted computer, use Python 3 and a dedicated client certificate.
 python3 checks/monitor.py --host PRIVATE_HOST --ca /secure/server-ca.pem --cert /secure/monitor.pem --key /secure/monitor.key
 ```
 
-Exit 0 means healthy, 1 means a reported problem or intentional pause, and 2 means the probe failed. It checks worker heartbeat, failed jobs, overdue retries, expired claims, urgent tickets, repeated denials, free space and pause state. Optional `--backup PATH --max-age 86400` checks the newest encrypted copy accessible to that computer. Freshness does not verify restorability. Configure your existing monitor to alert on nonzero exits and missing probes only after authorization. No alert account, external receiver or schedule was created.
+Exit 0 means healthy, 1 means a reported problem or intentional pause, and 2 means the probe failed. It checks worker heartbeat, failed jobs, overdue retries, expired claims, urgent tickets, repeated denials, free space, pause state and provider exceptions. A positive payment_review count means staff should inspect Payment review in the dashboard. A test_window_closed alert means an installed test overlay lacks valid approval. Remove that overlay and keep payments off. Optional `--backup PATH --max-age 86400` checks the newest encrypted copy accessible to that computer. Freshness does not verify restorability. Configure your existing monitor to alert on nonzero exits and missing probes only after authorization. No alert account, external receiver or schedule was created.
 
 Follow [backup and rollback](RECOVERY.md) before any upgrade. Run disposable drills on a separate machine or with the persistent project stopped. See [release gates](ACCEPTANCE.md) before making any commercial decision.
+
+## 8. Run an offline business rehearsal
+
+Run this from the reviewed source directory after building the matching worker image. It uses a disposable database, synthetic identities, a fake provider and a temporary campaign register. No private installation, credentials, network, customer list or ChatGPT session is needed.
+
+```sh
+docker run --rm -i --pull=never --network none --read-only --cap-drop ALL \
+  --tmpfs /tmp:rw,nosuid,nodev,size=256m -e PYTHONPATH=/app \
+  autoforge-worker:local python - < checks/rehearse.py
+```
+
+Allow several minutes for document conversion. Expect synthetic to be true, sends to be zero, three guide checks, four deliveries and support_escalated to be true. Each guide must honor consent, avoid duplicates and cancel on withdrawal. Each order uses a signed synthetic payment, checks replay, starts a new worker process and attempts customer-only delivery. The support check advances the maintenance clock in the disposable database. An error or missing result blocks acceptance. Keep the real checkout closed even after a successful rehearsal.
+
+Store the reviewed source ZIP, product originals and checksum files on separate encrypted media. Check each with `sha256sum -c FILE.sha256` in the directory containing the matching ZIP. The source and example products do not contain your live database or recovery keys. Follow RECOVERY.md for those.

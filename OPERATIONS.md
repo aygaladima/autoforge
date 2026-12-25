@@ -48,4 +48,4 @@ Production hosting requires HTTPS, isolated customer identities, individual oper
 
 ## Provider checks
 
-The local demo supports Stripe test fixtures only. The private account profile separately supports optional Paystack test initialization and server-side verification for USD and explicitly approved NGN pricing. See [payment controls](RELEASE.md#payments-and-nigerian-merchant-checks). No provider transaction is implied by a fixture test.
+The local demo supports Stripe test fixtures only. The private account profile separately supports optional Paystack test initialization and server-side verification for USD after merchant approval, confirmed USD eligibility and a separate owner-authorized test window. NGN is disabled. See [payment controls](RELEASE.md#payments-and-nigerian-merchant-checks). No provider transaction is implied by a fixture test.

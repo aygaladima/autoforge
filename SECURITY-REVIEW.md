@@ -37,3 +37,9 @@ docker run --rm --network none --read-only autoforge-worker:local dpkg-query -W
 ```
 
 Review every reported item. A successful Python scan covers the locked Python package versions only. Preserve the exact image IDs together with both inventories. Report suspected incidents privately, pause operations, preserve evidence and revoke affected access before resuming.
+
+## USD policy review, 25 December 2026
+
+The private application uses USD only. The default Compose file mounts no payment material. The optional test overlay requires both an external test key and an expiring, key-bound approval. The API checks the files again on each request and the HTTP client checks at the network boundary. A signed event must agree with the independently retrieved transaction ID, amount, currency and reference. Synthetic transport injection is limited to trusted code. No public input selects a transport.
+
+The approval is a local operator attestation. Anyone with host administration or write access to both files can replace it. Protect the host, clock, mount directory and secret source independently. Revocation cannot recall requests already sent. The monitor reports only aggregate exceptions. Payment review in the staff dashboard contains order references. Restrict staff certificates, watch failed logins and reconcile unresolved reservations. No test has established merchant status, settlement, provider callback reachability or live safety.

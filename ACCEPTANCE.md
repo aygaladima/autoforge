@@ -6,13 +6,13 @@
 
 - [x] One worker pipeline with durable requirements, renewable leases, stale-result checks, retries, quality verification and one stored artifact per job.
 - [x] Separate customer and staff access, authenticated checkout, owner-level offer approval, automatic fulfilment policy, manual holds and emergency shutdown.
-- [x] Server-selected USD amounts, optional separately approved NGN file, test-only Paystack adapter and isolated Stripe test fixtures.
+- [x] Server-selected USD amounts, disabled NGN compatibility code, test-only Paystack adapter and isolated Stripe test fixtures.
 - [x] Local HTTPS reverse proxy, required staff client certificates, persistent state, worker isolation, health checks, encrypted backups and a standalone status probe.
 - [x] Guided setup, restricted host recovery, rollback drill and account-specific controls.
 
 ## Private acceptance procedure
 
-Final private evidence is in [CHECKPOINT.md](CHECKPOINT.md). The networkless worker passed all 108 tests in one run with no skips. The disposable restore and rollback drills passed.
+See [CHECKPOINT.md](CHECKPOINT.md) for results by revision. Use the last USD entry for this candidate. Repeat recovery and rollback on the intended host.
 
 Record the source SHA, image IDs, host, operator, time, test output and any exception for every run. See CHECKPOINT.md for the recorded project run. Never add listing checks to discovery totals.
 
@@ -31,8 +31,8 @@ Record the source SHA, image IDs, host, operator, time, test output and any exce
 |Release and security|Owner-approved merged revision, exact images, verified signatures or trusted inventory, OS and dependency scans, secret-history review, controlled migration and independent security review|Open|
 |Hosting|Approved host, resource limits demonstrated, private administration, TLS renewal and revocation, trusted network path, capacity and latency tests, disk encryption, rate limits and incident plan|Open|
 |Business and catalogue|Rights and licences for every product, terms, privacy and retention policy, permitted regions, taxes, support channel, delivery promise, refund and dispute procedures|Open|
-|Pricing|Reconfirm offer amounts and platform costs. Supply approved kobo prices only if NGN is selected. Preserve existing USD prices otherwise.|USD test catalogue only|
-|Merchant eligibility|Verify business type, identity, settlement account, USD eligibility and applicable fees with Paystack. Never store identity documents in AutoForge.|Unverified|
+|Pricing|Retain USD 7, 12, 9 and 6. Review costs before launch. No conversion.|USD approved, NGN off|
+|Merchant eligibility|Verify business type, identity, settlement account, USD eligibility and applicable fees with Paystack. Never store identity documents in AutoForge.|Under review|
 |Provider sandbox|Separate owner authorization and securely mounted test credentials. Prove hosted checkout, callback authenticity, independent verification, replay handling, reconciliation, refunds and disputes with actual provider test events.|No actual provider tests|
 |Recovery|Independent off-host encrypted copies, key custody, tested recovery objectives, lost-host exercise, rollback approval and named responder|Local drills only|
 |Monitoring|External receiver and escalation rota, independent uptime and backup alarms, acknowledgement drill and log retention|Probe prepared|

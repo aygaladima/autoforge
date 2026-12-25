@@ -39,9 +39,11 @@ transfer('/data/source.db', '/data/drill.afb', key)
 """)
             run("""
 from integration import application
-from vault import transfer
+from vault import transfer, verify
 from access import enroll, control
 import secrets
+report = verify('/data/drill.afb',key)
+assert report['verified'] and report['paused'] and report['orders']==2 and report['artifacts']==1
 transfer('/data/drill.afb', '/data/recovered.db', key, restore=True)
 s = application('/data/recovered.db')
 assert s.paused()

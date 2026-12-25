@@ -43,3 +43,9 @@ Automatic release is a pull by an authenticated buyer. GET /my-orders computes a
 A persistent private-v1 or demo-v1 record prevents profile switching through the CLI. A database with unowned orders cannot start the private API. The guided owner setup starts paused and records intake decisions separately from automatic delivery decisions. A hold stops intake, new test checkout and automatic release for that offer. Outstanding receipts can still be reconciled. In an incident use owner.py pause to revoke sessions, grants and automation approvals together.
 
 The reverse proxy binds only to loopback. GET /monitor requires the trusted staff listener with client certificate validation. It exposes status flags and counts. The separate checks/monitor.py client does not initiate account sessions. A trusted external operator must arrange the route, alert receiver and polling. No scheduler or public endpoint is installed.
+
+## Release and backup verification
+
+Run checks/preflight.py from a clean trusted checkout after building both local images. It checks the base Compose profile and compares application file hashes from isolated containers against the release. This is a consistency check, not image attestation. The external monitor needs no backup key. Its optional archive check is limited to a regular file, the AFB1 header, size and age.
+
+The AFB1 format and v1 contracts are unchanged. Maintenance stages SQLite copies before publishing them at a fresh path. Version zero, inconsistent file metadata, unowned artifacts and missing deliverables fail validation. An audited retention purge is allowed after delivery. The verify command uses the encrypted restore path in a private temporary directory. Its only successful output is aggregate counts and safety flags. It never enables accounts, schedules a task or resumes the queue.

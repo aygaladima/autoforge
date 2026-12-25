@@ -4,7 +4,7 @@
 
 ## 1. Choose the right machine
 
-Use a private Linux x86-64 computer with Docker Engine, Docker Compose v2, synchronized time, encrypted storage and room for a database plus two backup copies. Ask a trusted administrator for help with Linux permissions and certificates if needed. A Docker administrator can read application data. Restrict that role.
+Use a private Linux x86-64 computer with Python 3.12, Docker Engine, Docker Compose v2, synchronized time, encrypted storage and room for a database plus two backup copies. Ask a trusted administrator for help with Linux permissions and certificates if needed. A Docker administrator can read application data. Restrict that role.
 
 Copy or extract the reviewed source into a private folder. Open a terminal inside it. Keep one shell open for the following steps. Confirm Docker is working.
 
@@ -56,6 +56,12 @@ chmod 644 deploy/nginx.conf
 docker build -t autoforge-sandbox:local .
 docker build -f Dockerfile.worker -t autoforge-worker:local .
 docker compose -f compose.private.yaml config --quiet
+python3 checks/preflight.py
+```
+
+Stop if the check reports an error. It compares the application files in both local images to the source, checks loopback ports, confirms the isolated worker and checks for disabled payment configuration in the base private file. It runs disposable containers offline with no host mounts and uses a placeholder secret path. Record both image IDs. It does not validate the keys, underlying operating system, existing containers or alternate Compose overrides. Use a clean, trusted release directory. If the images differ, build the API first and then the worker again from that directory. Start only after a successful check.
+
+```sh
 docker compose -f compose.private.yaml up -d --wait
 docker compose -f compose.private.yaml ps
 ```
@@ -110,7 +116,7 @@ On a separate trusted computer, use Python 3 and a dedicated client certificate.
 python3 checks/monitor.py --host PRIVATE_HOST --ca /secure/server-ca.pem --cert /secure/monitor.pem --key /secure/monitor.key
 ```
 
-Exit 0 means healthy, 1 means a reported problem or intentional pause, and 2 means the probe failed. It checks worker heartbeat, failed jobs, overdue retries, expired claims, urgent tickets, repeated denials, free space, pause state and provider exceptions. A positive payment_review count means staff should inspect Payment review in the dashboard. A test_window_closed alert means an installed test overlay lacks valid approval. Remove that overlay and keep payments off. Optional `--backup PATH --max-age 86400` checks the newest encrypted copy accessible to that computer. Freshness does not verify restorability. Configure your existing monitor to alert on nonzero exits and missing probes only after authorization. No alert account, external receiver or schedule was created.
+Exit 0 means healthy, 1 means a reported problem or intentional pause, and 2 means the probe failed. It checks worker heartbeat, failed jobs, overdue retries, expired claims, urgent tickets, repeated denials, free space, pause state and provider exceptions. A positive payment_review count means staff should inspect Payment review in the dashboard. A test_window_closed alert means an installed test overlay lacks valid approval. Remove that overlay and keep payments off. Optional `--backup PATH --max-age 86400` checks the specific file you name for a recent timestamp, minimum length and the expected archive header. Supply a regular file, never a symbolic link. Keep the recovery key away from the monitor. Run the offline verification in RECOVERY.md for each new backup. Configure your existing monitor to alert on nonzero exits and missing probes only after authorization. No alert account, external receiver or schedule was created.
 
 Follow [backup and rollback](RECOVERY.md) before any upgrade. Run disposable drills on a separate machine or with the persistent project stopped. See [release gates](ACCEPTANCE.md) before making any commercial decision.
 

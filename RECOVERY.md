@@ -1,6 +1,6 @@
 # Backup, recovery and rollback
 
-These instructions use the private Compose project. Use an approved maintenance window. Practice on synthetic data first. The operator needs the exact matching source, image pair, certificates, MFA key, backup key, configuration and approved price file. Secure them independently. The encrypted archive contains SQLite data only.
+These instructions use the private Compose project. Use an approved maintenance window. Practice on synthetic data first. The operator needs the exact matching source, image pair, certificates, MFA key, backup key, configuration and reviewed USD catalogue. Keep the NGN overrides disabled. Secure them independently. The encrypted archive contains SQLite data only.
 
 ## Before changing a release
 
@@ -14,7 +14,7 @@ docker image tag autoforge-worker:local autoforge-worker:pre5
 docker image inspect autoforge-sandbox:pre5 autoforge-worker:pre5 --format '{{.Id}}'
 docker compose -f compose.private.yaml stop
 export BACKUPS="$HOME/autoforge-backups"
-mkdir -p "$BACKUPS"
+mkdir -p -m 700 "$BACKUPS"
 export SNAPSHOT="$(date -u +%Y%m%dT%H%M%SZ).afb"
 ```
 
@@ -28,6 +28,23 @@ docker compose -f compose.private.yaml run --rm --no-deps \
 ```
 
 Copy the archive to an approved independent encrypted location. Protect it from modification and deletion. Record its timestamp, checksum, retention deadline and responsible owner. Never store the key alongside the archive. Rehearse restoration after each release and after any storage change. Review a recovery point objective and maximum downtime with the owner before launch.
+
+## Verify a new archive and its independent copy
+
+Before relying on a backup, check it using the matching worker. This example reads only the selected archive and the backup key. It does not mount the application database, start a service or contact a provider. Keep the host and its swap encrypted. The temporary filesystem needs room for two uncompressed copies plus SQLite work files. Increase the example memory allowance only after reviewing the host capacity.
+
+```sh
+docker run --rm --pull=never --network none --read-only --cap-drop ALL \
+  --tmpfs /tmp:rw,nosuid,nodev,noexec,size=256m \
+  --mount "type=bind,source=$BACKUPS/$SNAPSHOT,target=/verify.afb,readonly" \
+  --mount "type=bind,source=$BACKUP_KEY_FILE,target=/run/backup-key,readonly" \
+  -e BACKUP_KEY_FILE=/run/backup-key autoforge-worker:local \
+  python vault.py verify /verify.afb
+```
+
+Expect exit code zero, verified and paused both true, and counts of orders, payments, jobs, service snapshots and artifacts. Compare them to the known source at snapshot time. A valid but older archive can pass. Repeat on the independent copy by changing BACKUPS and SNAPSHOT to its location. Never give the decryption key to the monitoring host. On failure keep the original database intact and the last verified copy available. Check storage space, file permissions, the selected key and the matching image version. Do not deploy an unverified restore.
+
+Verification authenticates the archive and restores to temporary storage, checks the database, service bindings and artifact ownership, and confirms that sessions, grants, active claims and automation approvals are cleared and accounts disabled. Delivered files removed under the recorded retention procedure may be absent. It does not prove that the original business records were accurate. It also does not replace a full recovery exercise on another machine.
 
 ## Restore into a new path
 

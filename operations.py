@@ -73,7 +73,7 @@ def releasable(store, oid, customer):
         AND NOT EXISTS (SELECT 1 FROM audit WHERE order_id=o.id AND
             action IN ('operator_reopened','review_required','grant_issued','support_opened'))
         """, (oid, customer)).fetchone()
-    if not row or store.paused():
+    if not row or store.paused() or not store.offered(row["offer_id"]):
         return False
     offer = INDEX.get((row["kind"], row["offer_id"]))
     return bool(offer and matches(offer, row))
@@ -87,6 +87,8 @@ def catalogue(store, payment_modes):
     ngn = prices()
     offers = []
     for (kind, key), offer in INDEX.items():
+        if not store.offered(key):
+            continue
         ext = COPY[key][0]
         amounts = {"USD": offer["amount"]}
         if key in ngn:

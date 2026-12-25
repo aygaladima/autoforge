@@ -28,6 +28,15 @@ function render({orders,offers,operator,health,reports,restricted,owner,paused})
       const line=node("div",o.title+" · "+(enabled?"Automatic":"Manual"))
       line.className="row"
       line.append(btn)
+      const listed=!reports.Controls.some(c=>c.name==="offer."+o.id && c.value==="0")
+      btn.disabled=!listed
+      const intake=node("button",listed?"Hold offer":"Approve private intake")
+      intake.onclick=async()=>{
+        if(!confirm(intake.textContent+" for "+o.title+"?"))return
+        try{await api("/controls","POST",{},JSON.stringify({name:"offer."+o.id,value:!listed}));await refresh()}
+        catch(err){el("message").textContent=err.message}
+      }
+      line.append(intake)
       rules.append(line)
     }
   }

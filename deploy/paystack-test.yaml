@@ -1,8 +1,10 @@
 services:
   api:
-    secrets: [paystack]
+    secrets: [paystack, approval]
     environment:
       PAYSTACK_USD_TEST: confirmed
       PAYSTACK_FILE: /run/secrets/paystack
+      PAYSTACK_APPROVAL_FILE: /run/secrets/approval
 secrets:
   paystack: {file: "${FORGE_SECRETS:?External secret directory required}/paystack.test"}
+  approval: {file: "${FORGE_SECRETS}/paystack.approval"}

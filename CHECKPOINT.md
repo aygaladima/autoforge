@@ -45,3 +45,46 @@ Application revision 69ff992b19dd69cc1f6f8db71724a4059cbbab07 was tested from a 
 All four optional cases passed separately on 69ff992 in an offline worker with the clean source mounted read-only. These include the real lease drill above, 15 commercial variants with recovery, Office round trips and five freshly generated review packages with checksum verification. The separate Agent 2 owner archive was not accessed. The rebuilt worker also completed checks/exports.py and a disposable NGN DOCX fixture. No NGN prices were installed. The private Compose test passed customer assets and API, TLS, staff mutual TLS, MFA, isolation, pause, XLSX, single-use grant and logout. Two separate Compose workers completed the encrypted restore drill, disabled credentials, revoked grants, recovered the interrupted service and delivered two owned files. Disposable volumes removed. No public deployment.
 
 Remaining gates include merchant-specific onboarding, authorized provider tests, real dispute operations, owner price and licensing decisions, host hardening and cgroup limits, alerts, trusted PKI, rollback and external backups. Recheck the actual merge revision before any release. See RELEASE.md.
+
+## Phase 5 private release candidate
+
+Confirmed owner merge of #12 at fd7188d6b1bfe43e73ff4dba289f26ce66aaa1d6. Fast-forward only. #8 was already incorporated. No separate merge of #8 or #9. Branch core-automation, PR #13. The v1 contract files are unchanged.
+
+|Source or build|Verification|
+|---|---|
+|fd7188d|Clean baseline discovery ran 104 cases including four opt-in skips.|
+|b02934b022a2083e07218c9c18156e7d03c0c947|Application and dependency changes. Native concurrent run hit the recurring two-second test-client timeout. Docker discovery passed the default cases. Private customer mobile and desktop, admin, all demo offers and all four restricted Growth journeys passed. The four optional tests passed with the clean source and locked wheels mounted read-only in an offline worker.|
+|5a8355c4fddcf700855993b99cbfbcdae5080299|Added rollback drill, secret exclusions and test-only connection cleanup with a 15-second test timeout. Native discovery passed 104 default cases with four optional skips. The separate 14 listing checks overlap discovery. Bandit 1.9.4 found no high-severity findings and 14 medium findings, reviewed in SECURITY-REVIEW.md.|
+|67c5d3d9e2a38799ff773b1f99d53266515c90f4|Final runtime image definitions and recovered database override. API and worker built from the same detached source. Python dependency checks passed before removing pip. Repeated default discovery passed in the image build. XLSX, DOCX, PDF and ZIP passed actual order, recovery and replay checks.|
+|7e28cf7|Owner and operating documentation only. GitHub push and PR tests passed. See OWNER.md for installation and ACCEPTANCE.md for outstanding gates.|
+
+The API image ID was sha256:d6a40870bae44710fe75e6eafd50a6fdec430fb0d117e245f9a9fd164998784b. The worker image ID was sha256:a338e66bcaf8a8b7b304e13682ab3069036f8bd77ea6ca6fc4bce3eccfd80419. These are local image IDs, not registry references. Both use UID 10001. The edge used the pinned nginx image in compose.private.yaml. Python 3.12, Docker Compose v2.40.3, pip-audit 2.10.1. Confirmed no known advisories in the 12 locked application packages after updating pypdf. No actual provider, owner credentials, paid resource, public deployment, hosted alerting or online sales.
+
+Final result on the 67c5d3d networkless worker image with read-only filesystem and temporary review directory: all 108 tests passed in one discovery run in 306.177 seconds, with zero skips. The separate 14 listing checks are not additional unique tests. The full run enabled AUTOFORGE_REAL_LEASE and AUTOFORGE_EXPORT_TESTS and generated fresh synthetic ZIPs for AUTOFORGE_REVIEW_DIR. It covered 15 commercial format cases, actual lease expiry, recovered content, automatic release, ownership, isolation, replay, tamper and review paths. The customer and staff browser tests used the same application code, with synthetic provider fixtures only.
+
+On the final image pair, checks/private.py verified TLS, staff client certificate enforcement, login MFA, buyer separation, pause, XLSX, grant replay and logout. The separate monitor returned healthy and paused states as expected. checks/restore.py restored the encrypted snapshot, verified revocation, reclaimed interrupted work and delivered both orders. checks/rollback.py exercised a pre-upgrade image pair and the candidate offline, preserved the original, and verified single-payment and single-job delivery after rollback. Disposable test volumes were removed. External alarm routing, independent off-host restoration, host-specific controls and real provider verification remain open. No launch authorized.
+
+## USD owner configuration, 25 December 2026, Africa/Lagos
+
+Base fd7188d6b1bfe43e73ff4dba289f26ce66aaa1d6 includes PR #12. No separate merge of #8 or #9. Private runtime 84ce535423a177efddf6d14b67cea2dbcef21fa8 on core-automation preserves v1 and leaves production and growth sources unchanged. Default Paystack off, USD 700/1200/900/600 cents, NGN off, no exchange rates. Merchant under review. Time-limited, externally mounted, owner-attested test policy only. No provider communication or live credentials.
+
+The 17 focused checks passed. The clean API image passed standard discovery with 112 cases and four conditional skips. The separate 14 listing checks passed. Loopback Chromium passed checks/customer.py, checks/browser.py, growth.private_journey (all four offers at 320 and 1280) and checks/storefront.py (all four at 375 and 1280). These exercises overlap. Never sum their counts. The new checks/rehearse.py ran offline against the clean runtime, using a disposable register and database. Three consent flows, synthetic signed callbacks with independent fake lookup and replay, four fresh worker processes, automatic XLSX, ZIP, DOCX and PDF, unauthorized and repeat download denial and overdue ticket escalation passed. The provider overlay passed Compose configuration validation only. No provider access was attempted.
+
+The five original synthetic review ZIPs passed the production bundle test and SHA256SUMS. Customer licences are proposals. No separate TemplateForge source collection was available. Check OWNER.md section 8 to reproduce the integrated rehearsal. Shared decisions and remaining module reviews are in BOARD.md.
+
+### Rebuilt image evidence
+
+The installation rehearsal from 7a5cb668680690cd410df28bf05315c5f2eaf5ce also passed using the exact OWNER.md stdin command with the rebuilt offline worker. Its output matched the bind-mounted checkout run. This revision adds documentation and a host-side rehearsal only to runtime 84ce535.
+
+|Image|Local image ID|
+|---|---|
+|Private API|sha256:51302790ce0da7ff1be8c2a05832174e3fca56ab6182c010b7a6a04ecdc7e74b|
+|Offline worker|sha256:41c6a422208dc0f5cc74c514fefbac4a320b625b662bc6fdab0758b1bd94d847|
+
+Both run as UID 10001. The rebuilt worker also passed checks/exports.py. In disposable loopback Compose, checks/private.py passed staff mTLS, TOTP, monitor healthy and paused states, all four USD amounts, empty payment modes, blocked checkout, rejected NGN, cross-account denial, XLSX delivery, one-time grants and logout. A targeted scan at 7a5cb66 covered 430 locally reachable Git blobs, commits and tags plus 109 application files in each rebuilt image. No matches for selected private-key headers, Paystack keys, GitHub tokens, AWS IDs or restricted filenames. This excludes OS layers, unreferenced objects, remote-only refs and unrecognized secrets. Full image and independent security reviews remain open.
+
+### Consolidated result
+
+All 112 discovery tests passed in 448.344 seconds with no skips. This was the detached clean checkout of 84ce535423a177efddf6d14b67cea2dbcef21fa8 mounted read-only in the existing networkless worker runtime a338e66bcaf8. All optional review, commercial restart, real lease recovery and Office round-trip checks ran. The new image pair above passed the independent owner rehearsal and deployment exercises. Encrypted Compose restore disabled original identities, revoked sessions and grants, recovered a claimed job and delivered two orders to their owner. The isolated previous-image rollback preserved the source, paused the restored state and delivered the customized order once.
+
+Next action for Agent 1 is owner review of the private candidate on PR #13. Do not merge, publish, contact third parties, enable provider testing, spend money or deploy publicly. Check off intended-host resource enforcement, off-host encrypted copies, external alerts and rights review in ACCEPTANCE.md before any commercial decision. Require merchant approval, USD eligibility and separate owner authorization before any provider test. Live support would need separate implementation, review and authorization. No ChatGPT or Codex process is used by the deployed worker.

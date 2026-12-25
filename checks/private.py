@@ -66,6 +66,12 @@ for name in ['alice','bob']:
     access.enroll(db,name,'customer',{pwd!r})
 """
         compose("exec","-T","api","python","-",data=provision.encode())
+        request("/monitor",expected=404)
+        request("/monitor",admin=True,no_cert=True,expected=400)
+        assert request("/monitor",admin=True)["ok"]
+        probe = ["python3","checks/monitor.py","--host","127.0.0.1","--ca",str(root/"chain.pem"),
+                 "--cert",str(root/"staff.pem"),"--key",str(root/"staff.key")]
+        subprocess.run(probe,check=True)
         request("/admin",expected=404)
         assert b"Customer studio" in request("/")
         assert b"catalogue" in request("/shop.js")
@@ -77,17 +83,24 @@ for name in ['alice','bob']:
         owner = login("owner",True)
         alice = login("alice")
         bob = login("bob")
-        assert len(request("/catalogue",session=alice)["offers"])==4
+        catalogue = request("/catalogue",session=alice)
+        assert catalogue["payment_modes"] == []
+        assert {o["id"]:o["prices"] for o in catalogue["offers"]} == {
+            "pricing-v1":{"USD":700}, "planner-v1":{"USD":1200},
+            "brief-v1":{"USD":900}, "billing-v1":{"USD":600}}
         request("/controls",{"name":"auto.pricing-v1","value":True},session=alice,expected=404)
         request("/overview",admin=True,session=alice,expected=403)
         request("/my-orders",session=owner,expected=403)
         request("/controls",{"name":"paused","value":True},admin=True,session=owner)
+        assert subprocess.run(probe).returncode==1
         headers={"X-Offer":"pricing-v1","X-Format":"xlsx"}
         request("/orders","",session=alice,headers=headers,expected=400)
         request("/controls",{"name":"paused","value":False},admin=True,session=owner)
         # Product intake has no requirements, so the request body is empty.
         order = request("/orders","",session=alice,headers=headers,expected=201)
         oid=order["id"]
+        request("/checkout",{"id":oid,"email":"fixture@example.invalid"},session=alice,expected=403)
+        request("/orders","",session=alice,headers=dict(headers, **{"X-Currency":"NGN","X-Expected-Amount":"700"}),expected=400)
         assert not request("/my-orders",session=bob)
         assert request("/my-orders",session=alice)[0]["id"]==oid
         request("/simulate",{},admin=True,session=owner,expected=404)

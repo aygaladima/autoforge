@@ -159,6 +159,11 @@ else:
         with self.assertRaises(ValueError):
             payments.webhook(self.s,raw,sig,secret,transport=transport)
         event["amount"]=700
+        event["id"]=92
+        with self.assertRaises(ValueError):
+            payments.webhook(self.s,raw,sig,secret,transport=transport)
+        self.assertEqual(self.s.health()["queue"],0)
+        event["id"]=91
         self.assertTrue(payments.webhook(self.s,raw,sig,secret,transport=transport))
         self.assertFalse(payments.verify_reference(self.s,oid,secret,transport=transport))
         self.assertEqual(self.s.health()["queue"],1)

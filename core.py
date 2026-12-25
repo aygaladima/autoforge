@@ -85,6 +85,10 @@ class Store:
                     self.db.execute("INSERT INTO artifacts VALUES(?,?,?,?,?,?,?)",
                                     (job, oid, customer, ext, artifacts.validate(ext, data), len(data), int(time.time())))
 
+    def offered(self, key):
+        return not self.db.execute("SELECT 1 FROM controls WHERE name=? AND value='0'",
+                                   ("offer."+key,)).fetchone()
+
     def paused(self):
         return bool(self.db.execute("SELECT 1 FROM controls WHERE name='paused' AND value='1'").fetchone())
 
@@ -113,6 +117,8 @@ class Store:
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             self.active()
+            if not self.offered(offer_id):
+                raise PermissionError("Offer on hold")
             if request_key is not None:
                 if not re.fullmatch(r"[a-f0-9]{32}", request_key):
                     raise ValueError("Invalid request key")

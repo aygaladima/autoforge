@@ -1,15 +1,17 @@
-# Phase 4 private release checklist
+# Private release technical guide
 
-This is a pre-production build. Only the synthetic sandbox and the isolated, account-based test deployment are authorized. Use one trusted Linux machine, local disk and a private network. Neither path needs ChatGPT, an AI subscription or a hosted scheduler. Never expose the sandbox listeners on ports 8080 or 8090. Do not connect the two profiles to the same volume.
+Start with [owner setup](OWNER.md). See [current acceptance and commercial gates](ACCEPTANCE.md).
+
+This is a pre-production build. Only the synthetic sandbox and the isolated, account-based test deployment are authorized. Use one trusted Linux amd64 machine, local disk and a private network. Neither path needs ChatGPT, an AI subscription or a hosted scheduler. Never expose the sandbox listeners on ports 8080 or 8090. Do not connect the two profiles to the same volume.
 
 ## Install from a reviewed checkout
 
-Install Docker Engine with Compose v2, Linux seccomp, resource controls and a synchronized clock. Use Python 3.12, Chromium, Playwright, OpenSSL and the root requirements for local verification. Record the Git revision, base image digests, package versions and built image IDs. Keep both images together for rollback. Resolve updates, scan dependencies and pin approved digests before release. OS packages and some transitive dependencies still resolve at build time.
+The locked container build targets Linux amd64 and CPython 3.12. Install Docker Engine with Compose v2, Linux seccomp, resource controls and a synchronized clock. Use Python 3.12, Chromium, Playwright, OpenSSL and the root requirements for local verification. Record the Git revision, base image digests, package versions and built image IDs. Keep both images together for rollback. Resolve updates, scan dependencies and pin approved digests before release. Python wheels are locked by hash for the target platform and the base images are pinned by digest. Debian packages still resolve at build time.
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install -r requirements.txt
+python -m pip install --require-hashes --only-binary=:all: -r requirements-linux-amd64.lock
 python -m unittest discover -v
 python -m unittest growth.check_listings -v
 python checks/customer.py
@@ -34,7 +36,7 @@ The restore check runs two isolated worker containers against a disposable volum
 ```sh
 chmod 644 deploy/nginx.conf
 docker compose -f compose.private.yaml up -d --wait
-docker compose -f compose.private.yaml exec api python access.py owner owner1
+docker compose -f compose.private.yaml exec api python owner.py setup
 docker compose -f compose.private.yaml exec api python access.py customer customer1
 docker compose -f compose.private.yaml ps
 docker compose -f compose.private.yaml exec worker python app.py health
@@ -57,12 +59,12 @@ Use the same access.py command with disable and the login to revoke all its sess
 |Control|Action and effect|
 |---|---|
 |Emergency pause|Owner dashboard or POST /controls with JSON {"name":"paused","value":true}. Stops new orders, claim renewals, publication of results, checkout initialization, approvals and downloads. Verified receipts may still be recorded. Review pending orders before resuming with false.|
-|Operating limits|Owner POST /controls with {"name":"daily_limit","value":25} for an example UTC cap. Set the approved cap before intake. The accepted range is 1 to 1000. No default daily cap.|
+|Operating limits|Owner POST /controls with {"name":"daily_limit","value":25} for an example UTC cap. Set the approved cap before intake. The accepted range is 1 to 1000. Existing instances can have no cap. Guided setup requires a cap.|
 |Payments|Off in private Compose. A separate test overlay requires explicit USD test eligibility. No live switch exists.|
 |Campaigns and publication|No outbound sends, external product publishing or commercial activation in the private profile. These remain release decisions.|
 |Exceptions|Inspect Production jobs, Reconciliation, Provider status and Audit. Correct the underlying problem before Retry. Reopen delivered orders only after recipient checks.|
 |Monitoring|Check service health, queue, claim ownership, disk space, denied logins and support alerts. Worker health is nonzero for stale heartbeat or unresolved job failure. The dashboard shows urgent tickets. Health checks alone do not restart a hung process.|
-|Security and support|Review current tickets, security events and audit records. Operator POST /resolve with a ticket ID after manual review. Immediate priority applies to financial disputes, security and sensitive requests. Other tickets escalate after 24 hours. There is no external alert delivery.|
+|Security and support|Review current tickets, security events and audit records. Operator POST /resolve with a ticket ID after manual review. Immediate priority applies to financial disputes, security and sensitive requests. Other tickets escalate after 24 hours. The staff monitor probe is available. External delivery remains unconfigured.|
 
 The worker polls once per idle second and performs local cleanup of expired sessions, grants and throttles at most once per minute. No external scheduling was created. It claims work for 120 seconds and renews every four seconds during conversion. Jobs remain retryable after process loss. An expired or replaced claimant cannot commit. A first verified result and its metadata are committed together. Recovery reissues access to those bytes without conversion. CPU, file, descriptor and address-space limits apply to child processes. The worker has no Docker network, an ephemeral temporary filesystem and process-group cleanup. Conversion allows local Unix IPC only. The child still shares the worker's filesystem permissions. Accept only trusted templates and validated fields. Do not allow uploads.
 
@@ -76,11 +78,11 @@ Send JSON to POST /login with login, password and code when enrolled. Use the re
 
 ## Payments and Nigerian merchant checks
 
-The owner allowed USD or naira. Use the existing USD catalogue without conversion. Pricing, planner, brief and billing remain USD 7, 12, 9 and 6 respectively. Values sent to the provider are 700, 1200, 900 and 600 cents. No NGN price list has been invented.
+The owner selected USD and Paystack. Merchant review is pending. Use the existing USD catalogue without conversion. Pricing, planner, brief and billing remain USD 7, 12, 9 and 6 respectively. Values sent to the provider are 700, 1200, 900 and 600 cents. No NGN price list has been invented.
 
 The [Paystack OpenAPI source](https://github.com/PaystackOSS/openapi/blob/e12cea91b1c122a147d9af60b44e093348906dc7/dist/paystack.yaml) documents bearer credentials, initialization fields, currency subunits, the USD currency option and transaction verification. The [official PHP event handler](https://github.com/PaystackOSS/paystack-php/blob/9b107607323d13d2fde48cea7a753dd2a5bbf58b/src/Paystack/Event.php) verifies X-Paystack-Signature using HMAC-SHA512 over the raw body. Direct support and documentation pages were unavailable from the build network. API currency support does not establish eligibility for this merchant.
 
-Before enabling test transport, verify current Nigerian business registration and identity requirements, permitted product category, settlement account, USD acceptance and settlement eligibility, cross-border restrictions, charges, disputes and refunds directly with Paystack. No account was inspected. Only after owner authorization and confirmed USD test access, mount paystack.test externally and add -f deploy/paystack-test.yaml after the private Compose file. Never configure a live key. The default local endpoint cannot receive public provider callbacks. Approve an isolated test forwarding route separately.
+Before enabling test transport, verify current Nigerian business registration and identity requirements, permitted product category, settlement account, USD acceptance and settlement eligibility, cross-border restrictions, charges, disputes and refunds directly with Paystack. No account was inspected. Keep the test overlay off until every gate below is satisfied. Never configure a live key. The default local endpoint cannot receive public provider callbacks. Approve an isolated test forwarding route separately.
 
 POST /checkout takes the customer's pending order id and email. Server-side initialization reserves the reference before sending. Uncertain responses require reconciliation, never a blind duplicate initialization. POST /paystack-test authenticates raw events, verifies success with the provider and checks reference, test domain, amount, currency and prior processing. Staff POST /reconcile accepts id. A mismatched or unresolved payment requires review. No live refunds or chargeback automation.
 
@@ -88,9 +90,15 @@ POST /checkout takes the customer's pending order id and email. Server-side init
 
 The owner supplied the following [business categories](https://support.paystack.com/en/articles/2123970), [eligibility](https://support.paystack.com/en/articles/2128898), [activation](https://support.paystack.com/en/articles/2130690), [business requirements](https://support.paystack.com/en/articles/2130306), [payment verification](https://paystack.com/docs/payments/verify-payments/) and [settlement](https://support.paystack.com/en/articles/2129922) references. The owner's research identifies Starter and Registered businesses in Nigeria. Starter requirements include identity verification, BVN, matching personal bank details and business owner information. Nigerian USD payouts require a Zenith Bank USD domiciliary account under the supplied guidance. Verify current terms and the specific merchant account with Paystack. Never enter identity or banking documents in this application.
 
-- USD remains available at the original four catalogue prices. No exchange rate or NGN default exists. Only after approval, provision an external ngn.json object mapping approved offer IDs to positive integer kobo amounts. Omit unpriced offers. Use `-f deploy/ngn-prices.yaml` with the private Compose file to mount the identical approved file in API and worker. Use absolute paths for native installations. Duplicate keys, unknown offers and invalid amounts fail closed. Keep the file stable until pending orders settle and fulfil. A changed price requires manual review. Preserve the exact price file with the release backup.
-- The private catalogue is available after login at GET /catalogue. Submit X-Currency and X-Expected-Amount for NGN. The server validates the quote, freezes amount and currency on the order and checks the receipt against them. No USD amount is translated into NGN.
-- Only after **separate provider test authorization**, use the external test key and explicitly selected currency overlay. USD uses deploy/paystack-test.yaml. NGN requires both deploy/ngn-prices.yaml and deploy/ngn-test.yaml. Omit both test overlays for normal private rehearsals. Never expose the sandbox or forward callbacks without separate authorization. Test merchant currency access, webhook retries, refund and dispute handling before any commercial decision. Provider dispute notifications are not automatically ingested. Operators must record incidents and pause intake when necessary.
+**Current decision on 25 December 2026** — Leave the base private profile unchanged. NGN test and pricing overlays are dormant compatibility files. The private server rejects them. Merchant approval, USD acceptance and settlement remain unverified. There is no live switch.
+
+For a future private provider test, first obtain merchant approval, specific USD eligibility and the owner's separate authorization for a time window. The operator attests to these facts locally. The software cannot verify their truth with Paystack. Use a synchronized trusted host clock. No secrets belong in chat, command arguments, Git, screenshots or tickets.
+
+1. From the reviewed folder use a trusted terminal. Check that FORGE_SECRETS from OWNER.md is a private directory outside every repository on encrypted storage. Keep existing TLS and MFA files. There must be no paystack.test or paystack.approval there. Use Python 3.12 on Linux.
+2. Run `python3 merchant.py "$FORGE_SECRETS" --hours 1` only for that approved test. Confirm all three prompts and enter the test secret at the hidden prompt. Stop if input is visible. The tool creates two exclusive files, mode 0600. It rejects live keys. The approval binds a single test key to a USD test window up to 24 hours. No connection is made. Restrict write access to the trusted host operator. Grant only the mapped API UID 10001 read access. For Linux ACLs, grant read to that mapped host user on each file only and keep other users out. Never make the files world-readable.
+3. Validate using `docker compose -f compose.private.yaml -f deploy/paystack-test.yaml config --quiet`. During the approved window only, replace config --quiet with `up -d --wait --force-recreate`. Confirm the staff dashboard indicates a test window and the customer catalogue offers USD alone. A missing, modified or expired approval disables checkout. In-flight requests may finish. Never send real customer data. The webhook needs its own separately approved route.
+4. To revoke, stop the private stack, then recreate it using only `docker compose -f compose.private.yaml up -d --wait --force-recreate`. Confirm Paystack shows Disabled. Retire both test files from the mount directory and revoke the test key in the provider dashboard as appropriate. Replacing a bind-mounted host file may leave an old inode mounted until recreation. Do not rely on file replacement for emergency revocation.
+5. Check Payment review for mismatched ledger records and reservations still initializing after 15 minutes. Preserve the order reference, keep delivery on hold and reconcile only during an authorized window. Never retry initialization blindly. Update the mTLS probe alongside the server.
 
 ## Encrypted recovery
 
@@ -120,7 +128,7 @@ No zero-cost public production host was verified. Domain renewal, redundant stor
 - [x] Encrypted Compose recovery drill passed with old credentials disabled, grants revoked and two authorized downloads after recovery.
 - [x] Disposable private Compose with test certificates checked staff certificate enforcement, TOTP, pause, customer isolation, XLSX delivery, grant replay denial and logout.
 - [ ] Verify container CPU, memory and process enforcement on the intended host. This rootless test host lacks full cgroup enforcement. Rehearse full-volume restore and rollback there and verify external alerts.
-- [ ] Review pending integration changes, complete dependency and security review, configure trusted certificates and approve identity, support, retention and recovery procedures.
+- [ ] Review the final merged commit, complete OS image scans and independent security review, configure trusted certificates and approve identity, support, retention and recovery procedures.
 - [ ] Confirm Nigerian merchant eligibility and run authorized provider tests including callbacks and reconciliation. All recorded payment tests use synthetic data.
 - [ ] Obtain separate owner authorization before any public deployment, campaign, catalogue publication or live payment work.
 

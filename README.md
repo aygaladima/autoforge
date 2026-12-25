@@ -1,10 +1,13 @@
-# autoforge
+# AutoForge
 
-For the private customer storefront, owner settings and release gates see [Phase 4 setup](RELEASE.md). The original demo remains local and synthetic.
+**Private release candidate.** Start with the [owner guide](OWNER.md). Review [technical acceptance and activation gates](ACCEPTANCE.md), [backup and rollback](RECOVERY.md), [security review](SECURITY-REVIEW.md) and [technical setup](RELEASE.md). The system runs independently on a private Linux host. Live payments, public sales and external campaigns are disabled.
 
-**Start here for Phase 2** — [Integrated sandbox installation, monitoring and recovery](OPERATIONS.md). The integrated storefront uses port 8090. The operator dashboard uses port 8080. The standalone module demos remain available.
+|Profile|Access|Use|
+|---|---|---|
+|Private Compose|Customer HTTPS on 8443 and staff mutual TLS on 9443|Individual accounts, authorized test checkout and file delivery|
+|[Local demo](OPERATIONS.md)|HTTP on 8090 and 8080|Synthetic sample orders and local demonstrations only|
 
-Autonomous digital business and service automation platform
+Keep separate databases. The instructions below are for the disposable local demo only.
 
 ## Local sandbox handover
 
@@ -48,7 +51,7 @@ Invalid credentials or grants return 403. Bad events or invalid transitions retu
 
 ## Backup and restore
 
-Stop both processes. Copy sandbox.db (or the DB path override) into private storage with restricted permissions. Preserve the current file separately before restoring. Check the restored copy with Python sqlite3 PRAGMA integrity_check and PRAGMA foreign_key_check. Require ok and no foreign key errors. Revoke restored tokens by setting files.token_hash to NULL and committing. Reconcile any activity since backup before restarting the server and worker. Rotate both secrets on compromise.
+Stop all demo writers and follow [sandbox maintenance](OPERATIONS.md). Use [encrypted recovery](RECOVERY.md) for private accounts. Never copy a running database or reuse a restored grant.
 
 This local sandbox has no TLS or real provider connection. Never expose it publicly. Synthetic product and service examples are available. Real production, provider reconciliation and per-user accounts remain outside this demo.
 
@@ -58,7 +61,7 @@ On hosts with a private certificate authority, supply the trusted CA bundle at b
 
 Use the local server above and open http://127.0.0.1:8080/admin. Optionally set VIEWER before launching the server for read-only access. Enter ADMIN or VIEWER in the local form. Tokens stay in page memory. Sign out after use and rotate credentials by restarting with fresh values. Only use synthetic data and a private browser. GET /overview returns role, order list, offers and health. POST /simulate accepts optional X-Kind and X-Offer headers, defaulting to product and p1.
 
-For two local containers, first stop any host processes on port 8080. Use distinct random secrets in the current shell. Never commit them or share Compose inspection output.
+For the three local demo containers, first stop any host processes on port 8080. Use distinct random secrets in the current shell. Never commit them or share Compose inspection output.
 
 ```sh
 export ADMIN="$(openssl rand -hex 32)"
@@ -70,7 +73,7 @@ docker compose ps
 docker compose exec worker python app.py health
 ```
 
-Compose publishes the API only on host loopback. The worker has no network. Both share /data/state.db in a named volume. Use docker compose down to stop while preserving state. Before upgrading, stop both processes and back up the volume. Schema v2 adds retry times and worker heartbeat automatically. To roll back, restore the pre-upgrade backup and prior code together.
+Compose publishes the API only on host loopback. The worker has no network. All three share /data/state.db in a named volume. Use docker compose down to stop while preserving state. Before upgrading, stop all three services and back up the volume. Schema v2 adds retry times and worker heartbeat automatically. To roll back, restore the pre-upgrade backup and prior code together.
 
 Retries occur after 5 and 10 seconds. On the third failure, review the audit and resolve the cause before choosing Retry. Worker health exits nonzero on a missing or stale heartbeat (15 seconds) or unresolved failures. Inspect docker compose logs and restart a stalled worker with docker compose restart worker. Health checks do not restart unhealthy processes by themselves. Run python checks/browser.py with Playwright and Chromium installed and port 8080 free for an optional isolated UI test.
 

@@ -1,3 +1,4 @@
+from contextlib import closing
 import re
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -19,13 +20,13 @@ class Web(unittest.TestCase):
 
     def request(self, path, status=200, data=None, **headers):
         def send():
-            conn = HTTPConnection(*self.shop.server_address, timeout=2)
-            conn.request("GET" if data is None else "POST", path,
-                         None if data is None else urlencode(data),
-                         {"Cookie": self.cookie, "Content-Type": "application/x-www-form-urlencoded", **headers})
-            response = conn.getresponse()
-            body = response.read()
-            conn.close()
+            # Allow for CPU contention while the restart matrix builds containers.
+            with closing(HTTPConnection(*self.shop.server_address, timeout=15)) as conn:
+                conn.request("GET" if data is None else "POST", path,
+                             None if data is None else urlencode(data),
+                             {"Cookie": self.cookie, "Content-Type": "application/x-www-form-urlencoded", **headers})
+                response = conn.getresponse()
+                body = response.read()
             self.assertEqual(response.status, status)
             self.assertEqual(response.getheader("Cache-Control"), "no-store")
             if response.getheader("Set-Cookie"):

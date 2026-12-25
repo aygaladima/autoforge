@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
-from xml.etree import ElementTree as ET
+from defusedxml import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from pypdf import PdfReader

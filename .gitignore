@@ -172,3 +172,4 @@ ngn.json
 *.p12
 *.pfx
 *.crt
+paystack.approval

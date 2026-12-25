@@ -18,3 +18,4 @@
 **/*.sqlite*
 **/paystack.test
 **/ngn.json
+**/paystack.approval

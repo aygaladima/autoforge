@@ -6,6 +6,8 @@ import re
 import urllib.request
 
 from adapters import stripe_test
+import merchant
+from pricing import unique
 
 
 class StripeTest:
@@ -16,6 +18,17 @@ class StripeTest:
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def __init__(self, currency, secret):
+        self.currency = currency
+        self.secret = secret
+
+    def https_request(self, request):
+        # Check again at the network boundary, even for direct adapter calls.
+        allowed = merchant.current()
+        if self.currency != "USD" or not allowed or not hmac.compare_digest(allowed, self.secret):
+            raise PermissionError("Provider testing disabled")
+        return request
+
     def redirect_request(self, *args):
         raise ValueError("Unexpected provider redirect")
 
@@ -32,12 +45,12 @@ class PaystackTest:
         req = urllib.request.Request("https://api.paystack.co/transaction/verify/" + ref,
                                      headers={"Authorization": "Bearer " + secret})
         if transport is None:
-            transport = urllib.request.build_opener(NoRedirect()).open
+            transport = urllib.request.build_opener(NoRedirect(order["currency"], secret)).open
         with transport(req, timeout=8) as response:
             raw = response.read(65537)
             if response.status != 200 or len(raw) > 65536:
                 raise ValueError("Provider response invalid")
-        payload = json.loads(raw)
+        payload = json.loads(raw, object_pairs_hook=unique)
         data = payload["data"]
         if (payload["status"] is not True or data["domain"] != "test" or data["status"] != "success"
                 or data["currency"] != order["currency"] or data["reference"] != ref or type(data["id"]) is not int
@@ -63,6 +76,11 @@ def initialize(store, oid, customer, email, secret, *, transport=None):
             AND status='pending' AND currency IN ('USD','NGN')""", (oid,customer)).fetchone()
         if not order or not store.offered(order["offer_id"]):
             raise PermissionError()
+        if order["currency"] == "USD":
+            from production import INDEX
+            offer = INDEX.get((order["kind"], order["offer_id"]))
+            if not offer or order["amount"] != offer["amount"]:
+                raise ValueError("USD price needs review")
         if order["currency"] == "NGN":
             from pricing import prices
             if prices().get(order["offer_id"]) != order["amount"]:
@@ -76,12 +94,12 @@ def initialize(store, oid, customer, email, secret, *, transport=None):
     req = urllib.request.Request("https://api.paystack.co/transaction/initialize", data=body,
           headers={"Authorization":"Bearer "+secret,"Content-Type":"application/json"})
     if transport is None:
-        transport = urllib.request.build_opener(NoRedirect()).open
+        transport = urllib.request.build_opener(NoRedirect(order["currency"], secret)).open
     with transport(req, timeout=8) as response:
         raw = response.read(65537)
         if response.status != 200 or len(raw) > 65536:
             raise ValueError("Provider rejected initialization")
-    result = json.loads(raw)
+    result = json.loads(raw, object_pairs_hook=unique)
     data = result["data"]
     if (result["status"] is not True or data["reference"] != oid
             or not re.fullmatch(r"https://checkout\.paystack\.com/[a-zA-Z0-9_-]+",data["authorization_url"])):
@@ -91,22 +109,28 @@ def initialize(store, oid, customer, email, secret, *, transport=None):
     return data["authorization_url"]
 
 
-def verify_reference(store, oid, secret, *, transport=None):
+def verify_reference(store, oid, secret, *, transport=None, event=None):
     order = store.db.execute("""SELECT o.* FROM orders o JOIN checkout c ON c.oid=o.id
         WHERE c.provider='paystack-test' AND o.id=?""", (oid,)).fetchone()
     if not order:
         raise ValueError("Unknown payment reference")
-    return reconcile(store, PaystackTest(), order, secret, transport=transport)
+    receipt = PaystackTest().verify(order, secret, transport=transport)
+    if event is not None and (
+            type(event["id"]) is not int or receipt["id"] != "paystack-test-"+str(event["id"])
+            or type(event["amount"]) is not int or event["amount"] != receipt["amount"]
+            or event["currency"] != receipt["currency"] or event["reference"] != receipt["order_id"]):
+        raise ValueError("Signed event and provider receipt disagree")
+    return store.record_verified(receipt, PaystackTest.name)
 
 
 def webhook(store, raw, signature, secret, *, transport=None):
     if not re.fullmatch(r"sk_test_[A-Za-z0-9]{20,}",secret) or not hmac.compare_digest(
             hmac.new(secret.encode(),raw,hashlib.sha512).hexdigest(),signature):
         raise PermissionError()
-    event = json.loads(raw)
+    event = json.loads(raw, object_pairs_hook=unique)
     if event["event"] != "charge.success":
         return False
     data = event["data"]
     if data["domain"] != "test" or data["status"] != "success":
         raise ValueError("Not a successful test event")
-    return verify_reference(store,data["reference"],secret,transport=transport)
+    return verify_reference(store,data["reference"],secret,transport=transport,event=data)

@@ -83,7 +83,11 @@ for name in ['alice','bob']:
         owner = login("owner",True)
         alice = login("alice")
         bob = login("bob")
-        assert len(request("/catalogue",session=alice)["offers"])==4
+        catalogue = request("/catalogue",session=alice)
+        assert catalogue["payment_modes"] == []
+        assert {o["id"]:o["prices"] for o in catalogue["offers"]} == {
+            "pricing-v1":{"USD":700}, "planner-v1":{"USD":1200},
+            "brief-v1":{"USD":900}, "billing-v1":{"USD":600}}
         request("/controls",{"name":"auto.pricing-v1","value":True},session=alice,expected=404)
         request("/overview",admin=True,session=alice,expected=403)
         request("/my-orders",session=owner,expected=403)
@@ -95,6 +99,8 @@ for name in ['alice','bob']:
         # Product intake has no requirements, so the request body is empty.
         order = request("/orders","",session=alice,headers=headers,expected=201)
         oid=order["id"]
+        request("/checkout",{"id":oid,"email":"fixture@example.invalid"},session=alice,expected=403)
+        request("/orders","",session=alice,headers=dict(headers, **{"X-Currency":"NGN","X-Expected-Amount":"700"}),expected=400)
         assert not request("/my-orders",session=bob)
         assert request("/my-orders",session=alice)[0]["id"]==oid
         request("/simulate",{},admin=True,session=owner,expected=404)

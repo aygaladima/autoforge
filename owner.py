@@ -2,7 +2,6 @@
 import argparse
 from getpass import getpass
 import os
-import re
 import time
 
 from cryptography.fernet import Fernet
@@ -10,20 +9,13 @@ import pyotp
 
 import access
 from integration import application
-import pricing
+import merchant
 from production import INDEX
 import readiness
 
 
 def payments():
-    modes = [c for c in ("USD","NGN") if os.getenv("PAYSTACK_"+c+"_TEST")=="confirmed"]
-    ngn = pricing.prices()
-    if modes:
-        if not re.fullmatch(r"sk_test_[A-Za-z0-9]{20,}",access.secret("PAYSTACK")):
-            raise ValueError("Invalid test credential")
-        if "NGN" in modes and not ngn:
-            raise ValueError("NGN prices required")
-    return modes,ngn
+    return (["USD"] if merchant.configured() else []), {}
 
 
 def emergency(db):
@@ -43,7 +35,7 @@ def configure(store):
     print("Private rehearsal only. Live payments and public campaigns are unavailable.")
     print("Configured Paystack test currencies",", ".join(modes) or "none")
     if not modes:
-        print("Leave payments off. Only use the separate test overlays after owner authorization.")
+        print("USD catalogue. NGN disabled. Keep Paystack off pending merchant approval, USD eligibility and owner test authorization.")
     if input("Continue with this configuration? Type YES to proceed. ")!="YES":
         return
     first = not db.execute("SELECT 1 FROM accounts WHERE role='owner'").fetchone()

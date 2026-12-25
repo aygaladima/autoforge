@@ -1,4 +1,6 @@
 """Private instance boundaries and non-identifying operational checks."""
+import os
+import merchant
 import shutil
 import time
 
@@ -31,7 +33,27 @@ def report(store):
         AND detail='denied' AND created>=datetime('now','-5 minutes')""").fetchone()[0]
     overdue = db.execute("""SELECT count(*) FROM jobs WHERE status='queued' AND due>0 AND due<?""",
                          (now-300,)).fetchone()[0]
-    alerts = dict(worker_missing=not health["worker"], failed=health["failed"], urgent=health["urgent"],
+    alerts = dict(payment_review=sum(1 for _ in payment_reviews(db)),
+                  test_window_closed=bool(os.getenv("PAYSTACK_USD_TEST") and not merchant.current()),
+                  worker_missing=not health["worker"], failed=health["failed"], urgent=health["urgent"],
                   stale_claims=stale, overdue_retries=overdue, denial_burst=denied>=12,
                   low_disk=free < 512*1024**2, paused=health["paused"])
     return dict(ok=not any(alerts.values()), alerts=alerts, queued=health["queue"])
+
+
+def payment_reviews(db):
+    """Stalled reservations and inconsistent test receipts need operator review."""
+    return db.execute("""
+        SELECT c.oid, c.state FROM checkout c
+        JOIN orders o ON o.id=c.oid
+        LEFT JOIN payments p ON p.order_id=c.oid
+        LEFT JOIN providers v ON v.oid=c.oid
+        WHERE c.provider IS NOT 'paystack-test' OR o.currency IS NOT 'USD'
+           OR c.state IS NULL OR c.state NOT IN ('initializing','pending','verified')
+           OR (c.state='initializing' AND NOT EXISTS (
+                SELECT 1 FROM audit a WHERE a.order_id=c.oid AND a.action='test_checkout_requested'
+                AND a.created>datetime('now','-15 minutes')))
+           OR (c.state='verified' AND (v.provider IS NOT c.provider OR p.status IS NOT 'verified'
+                OR p.currency IS NOT o.currency OR p.amount IS NOT o.amount))
+           OR (c.state!='verified' AND p.id IS NOT NULL)
+        ORDER BY c.rowid""")

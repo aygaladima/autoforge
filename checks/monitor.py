@@ -18,7 +18,7 @@ def probe(host, port, ca, cert, key, backup=None, max_age=86400):
             raise ValueError("Unexpected status")
         data = json.loads(response.read(4097))
         expected = {"worker_missing","failed","urgent","stale_claims","overdue_retries",
-                    "denial_burst","low_disk","paused"}
+                    "denial_burst","low_disk","paused","payment_review","test_window_closed"}
         alerts = data["alerts"]
         if (set(alerts)!=expected or any(type(v) not in (int,bool) or v<0 for v in alerts.values())
                 or type(data["queued"]) is not int or data["ok"] is not (response.status==200)

@@ -2,6 +2,7 @@
 import access
 import readiness
 import payments
+import merchant
 import operations
 import hmac
 import sqlite3
@@ -32,7 +33,7 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
 
     if paystack and (not restricted or not paystack.startswith("sk_test_")):
         raise ValueError("Paystack requires isolated test mode")
-    modes = [cur for cur in ("USD","NGN") if paystack and os.getenv("PAYSTACK_"+cur+"_TEST")=="confirmed"]
+    fixture = paystack if os.getenv("PAYSTACK_USD_TEST") == "confirmed" else None
     sessions = {}
     failures = {}
 
@@ -76,6 +77,8 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
             return data
 
         def dispatch(self):
+            paystack = (fixture or merchant.current()) if restricted else None
+            modes = ["USD"] if paystack else []
             route = self.command, self.path
             auth = self.headers.get("Authorization", "")
             now = time.time()
@@ -249,8 +252,8 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                             raise ValueError("Ambiguous order headers")
                     currency = self.headers.get("X-Currency","USD") if restricted else "USD"
                     expected = self.headers.get("X-Expected-Amount")
-                    if currency == "NGN" and not expected:
-                        raise ValueError("Confirm the quoted amount")
+                    if currency != "USD":
+                        raise ValueError("USD only")
                     return self.reply(201, store.create({"id": who}, kind, offer, fields,
                                                         output=self.headers.get("X-Format"), currency=currency, expected=expected,
                                                         request_key=self.headers.get("Idempotency-Key")))
@@ -299,9 +302,9 @@ if __name__ == "__main__":
     if mode in ("shop","serve","demo","private"):
         readiness.bind_profile(store.db,mode=="private")
     if mode == "private":
-        key = access.secret("PAYSTACK") if any(os.getenv("PAYSTACK_"+cur+"_TEST")=="confirmed"
-                                               for cur in ("USD","NGN")) else None
-        api = handler(store, secrets.token_hex(32), secrets.token_hex(32), restricted=True, paystack=key)
+        if os.getenv("PAYSTACK_NGN_TEST") or os.getenv("NGN_PRICES_FILE"):
+            raise ValueError("Remove disabled NGN overlays")
+        api = handler(store, secrets.token_hex(32), secrets.token_hex(32), restricted=True)
         HTTPServer((os.getenv("BIND", "127.0.0.1"),8080), api).serve_forever()
     elif mode == "shop":
         from growth.web import Shop

@@ -11,6 +11,8 @@ import time
 from playwright.sync_api import sync_playwright
 
 from growth.monitor import report
+from growth.positioning import PITCH
+from growth.desk import USD
 from growth.web import Shop
 from integration import application
 
@@ -31,6 +33,15 @@ def exercise(port):
             assert tab.locator(".skip").evaluate("el => el === document.activeElement")
             tab.keyboard.press("Enter")
             assert tab.evaluate("document.activeElement.id") == "content"
+            for key, cents in USD.items():
+                tab.goto(f"http://127.0.0.1:{port}/offers/{key}")
+                check()
+                assert PITCH[key][0] in tab.title()
+                assert f"USD {cents/100:.2f}" in tab.inner_text(".quote")
+                tab.click(".scope summary")
+                assert PITCH[key][3] in tab.inner_text(".scope")
+                assert tab.locator(".sample a").count() == (2 if key == "billing-v1" else 1)
+                check()
             for link in ("nav a[href='/learn']", "main a[href='/learn/quotation-or-invoice']",
                          "main a[href^='/offers/billing-v1']"):
                 tab.click(link)

@@ -90,3 +90,8 @@ input,select,form{min-width:0}
 }
 fieldset[disabled]{min-width:0;max-width:580px;border:0;padding:0}
 fieldset[disabled] button{background:#596b65;cursor:not-allowed}
+.quote{color:#164d3c;font-size:18px}
+.quote strong{font-size:24px}
+.scope{max-width:580px;margin:0 0 24px;border-bottom:1px solid #ced9cf}
+.scope summary{padding:14px 0;cursor:pointer;font-weight:bold}
+.scope a{text-decoration:underline}

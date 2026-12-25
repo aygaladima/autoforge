@@ -1,5 +1,6 @@
 # Owner onboarding for the private customer studio
 
+For acquisition setup, weekly controls, channel instructions and 30-day measurement, start with [Phase 6](PHASE6.md).
 ## Owner configuration of 25 December 2026
 
 USD is the primary currency. Paystack is the selected processor and merchant review is pending. Retain 700, 1200, 900 and 600 cents for pricing, personalized planner, brief and billing respectively. No currency conversion, NGN price file, payment credentials, test overlay, paid tools or public listener. A currency printed inside the workbook does not change checkout. Additional spending is USD 0.

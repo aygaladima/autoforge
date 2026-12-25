@@ -3,6 +3,7 @@ from html import escape
 
 from core import SAMPLES, Store
 from growth.adapter import check, growth, sample
+from growth.positioning import PITCH
 from growth.views import form, options, page, price
 
 # ID, format, short copy and precise scope verified against the production templates.
@@ -104,16 +105,21 @@ class Listings:
         if ordered:
             checkout = ('<p>You already placed an order in this session. <a href="/order">View my order →</a></p>'
                         '<fieldset disabled><legend>Checkout unavailable</legend>' + checkout + '</fieldset>')
-        return page(row["title"], f"""<article itemscope itemtype="https://schema.org/{schema}">
+        search, buyer, example, studio, _ = PITCH[key]
+        return page(search, f"""<article itemscope itemtype="https://schema.org/{schema}">
         <a href="/{kind}s">← All {kind}s</a><br>
         <small>{kind} · Flat OpenDocument</small><h1 itemprop="name">{title}</h1>
-        <h2>{summary}</h2><p itemprop="description">{scope}</p>
+        <p class="quote"><strong>{price(row)}</strong> · One sample order · No charge</p>
+        <h2>{summary}</h2><p itemprop="description">{buyer} {scope}</p>
         <p>Requires a .{ext} editor such as LibreOffice {app}. Use synthetic data only.</p>
-        <section class="sample"><h2>Sample preview</h2><ul>{previews}</ul>
+        <section class="sample"><h2>Sample preview</h2><p>{example}</p><ul>{previews}</ul>
         <p>These examples use fixed sample data. Your download is an editable .{ext} file.
         PDF, Office conversions and ZIP files are excluded.</p></section>
+        <details class="scope"><summary>What can I customize?</summary><p>{studio}</p>
+        <p>This demo uses fixed examples. The private studio is for testing only.
+        <a href="/support">Get help</a> or <a href="/privacy">review data use</a>.</p></details>
         <h2>Demo checkout · {price(row)}</h2><p>One .{ext} file, one download, one order per session. No payment details or real charge. Check your selection before placing the order.</p>
-        {checkout}<p><a href="/terms">Read demo terms</a></p></article>""", summary + " " + scope)
+        {checkout}<p><a href="/terms">Read demo terms</a></p></article>""", buyer + " " + summary)
 
     def requirements(self, key, data):
         name, choices = self.choices(key)

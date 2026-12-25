@@ -2,9 +2,23 @@
 import argparse
 import http.client
 import json
-from pathlib import Path
+import os
+import stat
 import ssl
 import time
+
+
+def backup_overdue(path, max_age):
+    """Check envelope and freshness only. Never give the monitor a decryption key."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+        with os.fdopen(fd, "rb") as source:
+            info = os.fstat(fd)
+            return (not stat.S_ISREG(info.st_mode) or info.st_size <= 32
+                    or not 0 <= time.time()-info.st_mtime <= max_age
+                    or source.read(4) != b"AFB1")
+    except OSError:
+        return True
 
 
 def probe(host, port, ca, cert, key, backup=None, max_age=86400):
@@ -25,8 +39,7 @@ def probe(host, port, ca, cert, key, backup=None, max_age=86400):
                 or data["ok"] is any(alerts.values())):
             raise ValueError("Unexpected response")
         if backup:
-            stat = Path(backup).stat()
-            alerts["backup_overdue"] = stat.st_size<=32 or not 0<=time.time()-stat.st_mtime<=max_age
+            alerts["backup_overdue"] = backup_overdue(backup,max_age)
         return {"ok":not any(alerts.values()), "alerts":alerts, "queued":data["queued"]}
     finally:
         conn.close()

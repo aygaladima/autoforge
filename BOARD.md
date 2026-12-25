@@ -43,3 +43,11 @@
 ## After the PR #13 merge
 
 Main e08c3ec includes the owner USD policy. Agent 1 added the offline installation check and temporary encrypted restore verification. The default private deployment stays isolated and payment-free. No v1 contract, product or growth interface changed. Agent 2 and Agent 3 can continue using the existing review packages and consent rehearsal. Keep separate TemplateForge provenance, actual provider tests, off-host recovery and commercial rights open until evidence is supplied.
+
+## Phase 6 release coordination
+
+Main 72f6794 includes PR #14. The sole Phase 6 candidate is the core-automation review commit identified in the package manifest. Earlier ZIPs are historical. Agent 1 owns installation, recovery and payment safeguards. No open module PRs were present at synchronization. The latest observed Agent 2 phase4-production b201b49 and Agent 3 growth-engine 6f57d32 tips are ancestors of main. No new agent was launched or contacted.
+
+- Agent 2 review boundary remains the four USD offers, both billing variants and validated conversions. Confirm rights, licence approval, native Office testing and any unavailable separate TemplateForge originals. No production files changed.
+- Agent 3 review boundary remains the authenticated customer journey, no-send consent checks and support escalation. Keep messages local and explain any held order without promising a refund. No growth files changed.
+- A future merge needs owner review. Independent assessment, Windows validation, host checks and real provider tests are explicitly outstanding. No public release, commercial publication or charge has been authorized.

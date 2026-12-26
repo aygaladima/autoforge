@@ -98,6 +98,15 @@ def main():
         require(not offline(), "AMD64 offline images cannot run on A1")
         overrides = ["-f","deploy/a1.yaml"]
     profile = docker("compose","-f","compose.private.yaml",*overrides,"config","--format","json")
+    if os.getenv("AUTOFORGE_A1") == "1":
+        require(platform.machine() == "aarch64", "Expected Linux A1 host")
+        for role, service in profile["services"].items():
+            image, = docker("image","inspect",service["image"])
+            require(image["Architecture"]=="arm64" and image["Os"]=="linux"
+                    and service["pull_policy"]=="never", "Expected local ARM64 image")
+            cpu, memory = {"api":(.55,1024),"edge":(.15,192),"worker":(1.1,3072)}[role]
+            require(float(service["cpus"]) == cpu and int(service["mem_limit"]) == memory*1048576,
+                    "Unexpected A1 resource envelope")
     if offline():
         services = profile["services"]
         require(services["edge"]["image"]=="autoforge-edge:1.0.0-rc1"

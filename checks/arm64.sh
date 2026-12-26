@@ -15,3 +15,6 @@ AUTOFORGE_A1=1 python3 checks/preflight.py
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
   --cpus 1.1 --memory 3g --pids-limit 128 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
   -e PYTHONPATH=/app -i autoforge-worker:local python - < checks/rehearse.py
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --cpus 1.1 --memory 3g --pids-limit 128 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
+  -e PYTHONPATH=/app -i autoforge-worker:local python - < checks/a1_drill.py

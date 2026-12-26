@@ -1,0 +1,12 @@
+{
+  "mode": "disabled",
+  "drafts": false,
+  "always_free_confirmed": false,
+  "checked": "",
+  "shape": "VM.Standard.A1.Flex",
+  "ocpus": 2,
+  "ram_gb": 12,
+  "boot_gb": 50,
+  "extra_volumes": 0,
+  "budget": 0
+}

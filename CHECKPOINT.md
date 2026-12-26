@@ -1,5 +1,9 @@
 # Agent 1 checkpoint
 
+## Phase 8 · independent ARM64 operations
+
+Merged #16–18 through 1278ddc. PR #19 adds native A1 setup, encrypted consent and ledger recovery, restricted modes, private monitoring and the existing Lagos draft calendar. First ARM64 run 51915896438 passed at 0eff44c. Local discovery 148 cases with 5 optional skips. Use the latest PR checks for final revision results. No OCI provisioning or public activation. Owner must verify account, capacity, price, independent storage and host recovery per OCI-A1.md. Retain RC1 unchanged.
+
 ## Phase 7 • v1.0.0-RC1
 
 Base ba61acd, runtime d3d569a. The owner archive records the final source revision and image IDs. Use START-HERE.md and OFFLINE.md for private installation. Evidence includes all nine offers, delivery variants, restore, rollback and payment simulations. The next step is owner review and a clean target-machine rehearsal. Keep credentials absent, public traffic off and campaign output local. January 8, 2027 Africa/Lagos remains the handover cutoff. Older entries are historical.

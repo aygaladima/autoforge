@@ -1,16 +1,19 @@
 services:
   edge:
     platform: linux/arm64
+    restart: "on-failure:5"
     cpus: 0.15
     mem_limit: 192m
     pull_policy: never
   api:
     platform: linux/arm64
+    restart: "on-failure:5"
     cpus: 0.55
     mem_limit: 1g
     pull_policy: never
   worker:
     platform: linux/arm64
+    restart: "on-failure:5"
     cpus: 1.1
     mem_limit: 3g
     pull_policy: never

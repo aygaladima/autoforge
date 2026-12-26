@@ -1,0 +1,8 @@
+[Unit]
+Description=Check AutoForge backup
+[Timer]
+Unit=autoforge-task@backup.service
+OnCalendar=daily
+Persistent=true
+[Install]
+WantedBy=timers.target

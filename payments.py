@@ -3,6 +3,7 @@ import json
 import hashlib
 import hmac
 import re
+from types import MappingProxyType
 import urllib.request
 
 from adapters import stripe_test
@@ -118,7 +119,29 @@ class PaystackUSD(PaystackTest):
         return super().verify(order, secret, transport=transport)
 
 
+class BachsDisabled:
+    """Reserved only. No verified integration contract or credential handling."""
+    name = "bachs"
+
+    def verify(self, *args, **kwargs):
+        raise PermissionError("Bachs unavailable")
+
+
+# Server-side selection only. Never import an adapter named by a callback.
+PROVIDERS = MappingProxyType({cls.name: cls for cls in
+                              (PaystackTest, PaystackUSD, StripeTest, BachsDisabled)})
+
+
+def adapter(name):
+    if not isinstance(name, str) or name not in PROVIDERS:
+        raise PermissionError("Unknown payment provider")
+    return PROVIDERS[name]()
+
+
 def reconcile(store, provider, *args, **kwargs):
+    if type(provider) is not PROVIDERS.get(getattr(provider, "name", None)):
+        raise PermissionError("Unregistered payment adapter")
+    provider = adapter(provider.name)
     return store.record_verified(provider.verify(*args, **kwargs), provider.name)
 
 
@@ -164,7 +187,7 @@ def initialize(store, oid, customer, email, secret, *, transport=None):
 
 
 def verify_reference(store, oid, secret, *, transport=None, event=None):
-    provider = PaystackUSD() if domain_for(secret) == "live" else PaystackTest()
+    provider = adapter("paystack-" + domain_for(secret))
     order = store.db.execute("""SELECT o.* FROM orders o JOIN checkout c ON c.oid=o.id
         WHERE c.provider=? AND o.id=?""", (provider.name,oid)).fetchone()
     if not order:

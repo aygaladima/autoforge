@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import platform
 from pathlib import Path
 import subprocess
 import sys
@@ -53,7 +54,8 @@ def check_profile(services):
 
 def inventory(root):
     files = list(root.glob("*.py"))
-    files += [root/name for name in ("storage.sql","requirements-linux-amd64.lock",
+    arch = "arm64" if platform.machine() in ("aarch64", "arm64") else "amd64"
+    files += [root/name for name in ("storage.sql",f"requirements-linux-{arch}.lock",
                                      "checks/exports.py","deploy/nginx.conf")]
     for folder in ("contracts","growth","production","ui"):
         files.extend(p for p in (root/folder).rglob("*") if p.is_file() and "__pycache__" not in p.parts)
@@ -92,6 +94,9 @@ print(json.dumps({str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdig
 
 def main():
     overrides = ["-f","deploy/offline.yaml"] if offline() else []
+    if os.getenv("AUTOFORGE_A1") == "1":
+        require(not offline(), "AMD64 offline images cannot run on A1")
+        overrides = ["-f","deploy/a1.yaml"]
     profile = docker("compose","-f","compose.private.yaml",*overrides,"config","--format","json")
     if offline():
         services = profile["services"]

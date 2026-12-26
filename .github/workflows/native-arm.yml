@@ -1,0 +1,20 @@
+name: Native ARM64 private rehearsal
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'phase8-a1'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/tools"
+          source "$RUNNER_TEMP/tools/bin/activate"
+          pip install --only-binary=:all: --require-hashes -r requirements-linux-arm64.lock
+          bash checks/arm64.sh
+          AUTOFORGE_A1=1 python checks/private.py
+          python checks/throughput.py

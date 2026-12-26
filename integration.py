@@ -20,7 +20,14 @@ if REV == "3b034a5169c7645d9e6302ce13d17298524b836b1393ad6622df0b4cc94b49b1":
 
 def application(path):
     from core import Store
-    store = Store(path, combined_growth, make_production({}))
+    from production.portfolio import INDEX, PRODUCTS
+
+    def catalogue(samples):
+        records = combined_growth(samples)
+        records["product"].extend(INDEX["product", key].copy() for key in PRODUCTS)
+        return records
+
+    store = Store(path, catalogue, make_production({}))
     store.integrated = True
     return store
 
@@ -61,9 +68,10 @@ def reports(store):
         return [dict(row) for row in store.db.execute(sql)]
     return {
         "Support tickets": rows("SELECT * FROM tickets ORDER BY resolved_by IS NULL DESC,priority DESC,created LIMIT 100"),
+        "Payment cases": rows("SELECT * FROM payment_cases ORDER BY outcome IS NULL DESC, received DESC LIMIT 100"),
         "Payment review": [dict(row) for row in readiness.payment_reviews(store.db).fetchmany(100)],
         "Provider status": rows("SELECT * FROM checkout ORDER BY rowid DESC LIMIT 100"),
-        "Controls": rows("SELECT * FROM controls WHERE name!='maintenance'"),
+        "Controls": rows("SELECT * FROM controls WHERE name NOT IN ('maintenance','usd_window')"),
         "Production jobs": rows("""SELECT id, order_id, status, attempts, due, until AS lease_expiry
             FROM jobs LEFT JOIN claims ON job=id ORDER BY jobs.rowid DESC LIMIT 100"""),
         "Reconciliation": rows("""SELECT o.id AS order_id, p.id AS receipt, provider, o.currency,
@@ -76,6 +84,6 @@ def reports(store):
         "Security": rows("SELECT detail,created FROM activity WHERE category='security' ORDER BY rowid DESC LIMIT 100"),
         "Audit": rows("SELECT * FROM audit ORDER BY rowid DESC LIMIT 100"),
         "Artifacts": rows("SELECT oid,ext,bytes,sha FROM artifacts ORDER BY rowid DESC LIMIT 100"),
-        "Configuration": [dict(mode="Test only", currency="USD", paystack="Test window" if merchant.current() else "Disabled", commercial="Disabled", campaigns="No sends", publication="Disabled", revision=REV[:12], lease_seconds=120,
+        "Configuration": [dict(mode="Test only", currency="USD", paystack="Test window" if merchant.enabled(store.db) else "Disabled", test_available=bool(merchant.window()), commercial="Disabled", campaigns="No sends", publication="Disabled", revision=REV[:12], lease_seconds=120,
                           artifact_bytes=__import__("artifacts").LIMIT, grant_seconds=600)]
     }

@@ -2,6 +2,7 @@
 import access
 import readiness
 import payments
+import settlement
 import merchant
 import operations
 import hmac
@@ -77,7 +78,7 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
             return data
 
         def dispatch(self):
-            paystack = (fixture or merchant.current()) if restricted else None
+            paystack = (fixture or merchant.enabled(store.db)) if restricted else None
             modes = ["USD"] if paystack else []
             route = self.command, self.path
             auth = self.headers.get("Authorization", "")
@@ -141,6 +142,11 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                     return self.reply(200, {"applied": applied})
                 automatic = restricted and self.command == "POST"
                 if (self.command == "GET" or automatic) and self.path.startswith("/download/"):
+                    # Consume the shop's bounded POST body before sending a one-use file.
+                    # Closing a socket with unread request bytes can reset a large transfer.
+                    if automatic and self.headers.get("Content-Length", "0") != "0":
+                        if self.payload():
+                            raise ValueError("Unexpected download fields")
                     if not auth.startswith("Bearer "):
                         raise PermissionError()
                     meta = store.db.execute("SELECT ext,sha FROM artifacts WHERE oid=?", (self.path[10:],)).fetchone()
@@ -222,9 +228,18 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                 if route == ("GET", "/overview") and (operator or reader):
                     return self.reply(200, dict(operator=operator, restricted=restricted, paused=store.paused(),
                         owner=bool(actor and actor["role"] == "owner"), health=store.operational_health(),
-                        orders=store.dashboard(), reports=reports(store), offers=[dict(kind=k, **v) for (k, _), v in store.offers.items()]))
+                        orders=store.dashboard(), reports=reports(store), offers=[
+                            dict(kind=k, enabled=store.offered(key), **v)
+                            for (k, key), v in store.offers.items()]))
                 if not operator and not customer:
                     raise PermissionError()
+                if route == ("POST","/payment-window") and actor and restricted:
+                    merchant.select(store.db,actor,self.payload()["allow"])
+                    return self.reply(200,{})
+                if route == ("POST","/payment-case") and actor and restricted:
+                    data = self.payload()
+                    settlement.decide(store,actor,data["case"],data["outcome"],data["order"])
+                    return self.reply(200,{})
                 if route == ("POST","/resolve") and actor and operator:
                     operations.resolve(store,actor,self.payload()["ticket"])
                     return self.reply(200,{})

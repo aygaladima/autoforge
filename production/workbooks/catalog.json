@@ -1,0 +1,54 @@
+{
+  "cash13-v1": {
+    "title": "13-week cash forecast",
+    "amount": 1200,
+    "currency": "USD",
+    "version": "1.0",
+    "components": [],
+    "sha256": "862555a2b7b48d4e81fede7f9223b24bad905a1b9ef1d8c88b78566a560d0b84",
+    "summary": "Forecast weekly closing balances and reserve gaps over 13 weeks."
+  },
+  "reorder-v1": {
+    "title": "Stock and reorder planner",
+    "amount": 900,
+    "currency": "USD",
+    "version": "1.0",
+    "components": [],
+    "sha256": "ccd34f9455577de0a3f4ad28cc094b586f2b97bda8d1735d81f2ff973b9f6c46",
+    "summary": "Plan purchases for up to 20 items using stock counts and expected deliveries."
+  },
+  "followup-v1": {
+    "title": "Quote and invoice follow-up",
+    "amount": 800,
+    "currency": "USD",
+    "version": "1.0",
+    "components": [],
+    "sha256": "3c69a58e884f033447c45edeec8f5a65ab0e6b3c78fcb0411f860c4574bb6193",
+    "summary": "Track up to 20 quotes and invoices. Reminders are manual."
+  },
+  "collections-v1": {
+    "title": "Collections and cash bundle",
+    "amount": 1600,
+    "currency": "USD",
+    "version": "1.0",
+    "components": [
+      "followup-v1",
+      "cash13-v1"
+    ],
+    "sha256": "6df483d23bfa9344aa48c00a955e5ed0f30c6b90b950d5026736fc3b20773712",
+    "summary": "Includes the follow-up tracker and cash forecast. Transfer amounts manually."
+  },
+  "operations-v1": {
+    "title": "Small business operations bundle",
+    "amount": 2200,
+    "currency": "USD",
+    "version": "1.0",
+    "components": [
+      "followup-v1",
+      "reorder-v1",
+      "cash13-v1"
+    ],
+    "sha256": "046584f90c359b263425d72cb49edb11c36302dee922c72a94bee41eed64964d",
+    "summary": "Includes the follow-up tracker, reorder planner and cash forecast. Transfer amounts manually."
+  }
+}

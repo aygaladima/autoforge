@@ -92,3 +92,38 @@ if __name__ == "__main__":
     except (EOFError,KeyboardInterrupt,OSError,ValueError):
         raise SystemExit("Provisioning incomplete. Keep payment testing disabled. Inspect the external directory.") from None
     print("Local test configuration written. No transaction or deployment performed.")
+
+
+def window():
+    """Bind the owner's dashboard approval to one external policy file."""
+    if not current():
+        return None
+    try:
+        return hashlib.sha256(read_private("PAYSTACK_APPROVAL_FILE").encode()).hexdigest()
+    except (OSError,ValueError):
+        return None
+
+
+def enabled(db):
+    marker = window()
+    if marker and db.execute("SELECT 1 FROM controls WHERE name='usd_window' AND value=?",
+                             (marker,)).fetchone():
+        key = current()
+        if marker == window():
+            return key
+    return None
+
+
+def select(db, actor, allow):
+    import access
+    if actor["role"] != "owner" or type(allow) is not bool:
+        raise PermissionError()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("DELETE FROM controls WHERE name='usd_window'")
+        if allow:
+            marker = window()
+            if not marker:
+                raise ValueError("No authorized window")
+            db.execute("INSERT INTO controls VALUES('usd_window',?)",(marker,))
+        access.audit(db,actor["id"],"USD test window "+("accepted" if allow else "closed"))

@@ -69,6 +69,9 @@ Replace OWNER_LOGIN with the independently verified existing owner. Recover each
 
 ## Roll back an upgrade
 
+Before returning to a release predating payment cases, preserve the current database and all notices. Earlier versions cannot enforce those holds. Keep the older version offline, paused and disconnected from Paystack. Do not resume deliveries until all outstanding exceptions are reconciled and equivalent holds verified on the target release. Do not restore historical authorization files. The current restore clears the USD test approval. A second restore needs another fresh target. Never overwrite recovered.db or silently return to state.db.
+
+
 Pause the candidate, preserve its database and payment records, and stop all writers. Restore the previous reviewed source and configuration, including the previous price file and proxy. Retag the recorded matching API and worker images as local. Never point older code at a changed database. Use a new copy of the pre-upgrade archive with that release's recovery tooling. Check both services use the same restored path. Reconcile all post-snapshot events and recheck session revocation before opening intake. If a previous image contains a known security issue, use it only in an isolated drill. Remain offline until an approved safe version is ready.
 
 The automated exercise `python3 checks/rollback.py` expects local, distinct pre5 and local image pairs. It creates a disposable volume, runs the old and new applications in separate networkless containers, restores an encrypted snapshot twice, verifies the original remains unchanged, and checks exactly one payment, job and buyer-bound download. It never mounts the operational volume. `python3 checks/restore.py` separately exercises interrupted jobs, customer recovery and revocation. These drills do not prove recovery from loss of the physical host.

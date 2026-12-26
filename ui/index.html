@@ -6,7 +6,12 @@
 <div id="message" role="status"></div>
 <section hidden id="panel">
 <div class="row"><div><small id="role"></small><h1>Order activity</h1></div><button id="refresh">Refresh</button></div>
-<button hidden id="pause"></button><details hidden id="policy"><summary>Automatic delivery settings</summary><p>Private intake only. Holding an offer disables automatic delivery. Only first-attempt, verified Paystack test orders without review holds qualify. Changes apply to existing ready orders.</p><div id="rules"></div></details><div id="stats"></div>
+<button hidden id="pause"></button><details hidden id="policy"><summary>Automatic delivery settings</summary><p>Private intake only. Holding an offer disables automatic delivery. Only first-attempt, verified Paystack test orders without review holds qualify. Changes apply to existing ready orders.</p><div id="rules"></div></details><details hidden id="payments"><summary>Paystack · USD payment settings</summary>
+<p id="paymentStatus"></p>
+<p>Live payments and NGN are locked. Keep test checkout off during merchant review. Only a separately authorized, time-limited test configuration installed on the host can be selected here. Never enter payment keys in a browser.</p>
+<button id="windowButton"></button>
+<p>For a refund or dispute, compare the provider record to the original receipt before closing a case. This records a local decision only. No money moves.</p>
+<div id="cases"></div></details><div id="stats"></div>
 <div class="row"><label>Operations view <select id="view"><option>Orders</option></select></label></div><div id="records" class="scroll" hidden></div><div id="orderView">
 <div class="row"><h2>Orders</h2><div id="controls"><select id="offers" aria-label="Sandbox offer"></select> <button id="create">Simulate order</button></div></div>
 <div class="scroll"><table><thead><tr><th>Order</th><th>Offer</th><th>Status</th><th>Verified amount</th><th>Attempts</th><th>Action</th></tr></thead><tbody id="orders"></tbody></table></div>

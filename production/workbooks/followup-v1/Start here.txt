@@ -1,0 +1,12 @@
+Quote & invoice follow-up  |  AutoForge 1.0  |  USD
+
+Unzip first. Keep a clean backup. Open Worked example in LibreOffice Calc and compare the PDF. Save Working copy under a new name. Enter only blue cells. Green cells contain formulas. A dash means zero. Use real dates between 2000 and 2099 and amounts to two decimals. Do not paste over validations, sort individual columns or insert rows.
+
+1. Set C5 to the review date each time you open the tracker. Use up to 20 unique short references with letters, digits and hyphens. Enter a customer, Quote or Invoice, expiry or due date, full value and amount received. Enter zero for unpaid items and quotes.
+2. Example — I-011 for 650 less 300 paid leaves 350 overdue on 4 January 2027. Change Paid to 650 to clear it. Collect means past due. Monitor includes invoices due today. Follow up includes quotes expiring today.
+3. Fix Check rows before using totals. Those rows and expired quotes are excluded from balances. Quotes are opportunities. Only record an expected receipt in your forecast when appropriate.
+4. Archive a copy before replacing an accepted quote with its invoice or clearing a lost quote. Keep supporting documents separately. This tracker sends no reminders and does not issue documents.
+
+If results look stale, enable AutoCalculate and press Ctrl+Shift+F9 in Calc. If a formula was replaced, copy inputs into a fresh file. Verify totals before acting. Check long labels and large figures in print preview. Keep business records private.
+
+Checked with LibreOffice Calc 26.8.3.1 on Linux. Native Excel, mobile and browser editors remain unverified. The PDF is a static example.

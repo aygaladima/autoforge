@@ -2,6 +2,8 @@
 
 **Release candidate for private use with synthetic data.** No public sales, live cards, outbound campaigns or recurring cloud tasks are enabled. No ChatGPT account is needed to run the software. The steps below use an existing computer. Stop if any step would require a purchase.
 
+See [START-HERE.md](START-HERE.md) for Windows 11, Linux and the lifecycle commands.
+
 ## 1. Choose the right machine
 
 Use a private Linux x86-64 computer with Python 3.12, Docker Engine, Docker Compose v2, synchronized time, encrypted storage and room for a database plus two backup copies. Ask a trusted administrator for help with Linux permissions and certificates if needed. A Docker administrator can read application data. Restrict that role.
@@ -46,6 +48,15 @@ python3 -c 'import os,secrets; open(os.environ["BACKUP_KEY_FILE"],"x").write(sec
 ```
 
 Loss of the backup key makes the encrypted archive unusable. The database volume itself still needs host encryption.
+
+Prepare the backup directory before using the lifecycle commands. On Linux with conventional Docker and no user remapping, the following is an example using the acl utilities. Check the host UID mapping first. Substitute the correct mapped account on rootless systems. Do not apply these commands to unrelated files. Restrict the containing directories to the owner.
+
+```sh
+export BACKUPS="$HOME/autoforge-backups"
+mkdir -m 700 "$BACKUPS"
+setfacl -m u:10001:r "$FORGE_SECRETS"/{chain.pem,key.pem,staff-ca.pem,mfa.key} "$BACKUP_KEY_FILE"
+setfacl -m u:10001:rwx "$BACKUPS"
+```
 
 ## 3. Build and start the private profile
 

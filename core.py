@@ -86,8 +86,8 @@ class Store:
                                     (job, oid, customer, ext, artifacts.validate(ext, data), len(data), int(time.time())))
 
     def offered(self, key):
-        return not self.db.execute("SELECT 1 FROM controls WHERE name=? AND value='0'",
-                                   ("offer."+key,)).fetchone()
+        from production.portfolio import enabled
+        return enabled(self.db, key)
 
     def paused(self):
         return bool(self.db.execute("SELECT 1 FROM controls WHERE name='paused' AND value='1'").fetchone())
@@ -102,7 +102,13 @@ class Store:
 
     def create(self, customer, kind="product", offer_id="p1", fields=None, *, output=None, currency='USD', expected=None, request_key=None):
         SCHEMAS["customer"].validate(customer)
+        from production.portfolio import PRODUCTS
         offer = self.offers[kind, offer_id]
+        if offer_id in PRODUCTS:
+            if (not self.integrated or kind != "product" or fields is not None
+                    or currency != "USD" or output not in (None, "zip")):
+                raise ValueError("Expected a USD workbook ZIP without requirements")
+            output = "zip"
         order = dict(id=uid(), customer_id=customer["id"], kind=kind,
                      offer_id=offer["id"], amount=offer["amount"],
                      currency=offer["currency"], status="pending")
@@ -145,7 +151,7 @@ class Store:
                         (order["id"], order["customer_id"], offer_id, job, REV, raw,
                          seal(order, job, raw), int(time.time())))
             if output:
-                from production import INDEX
+                from production.portfolio import INDEX
                 office = "xlsx" if legacy_format(offer_id) == "fods" else "docx"
                 if not self.integrated or (kind, offer_id) not in INDEX or output not in ("zip", "pdf", office):
                     raise ValueError("Unsupported format")
@@ -162,6 +168,8 @@ class Store:
         return self.record_verified(json.loads(raw))
 
     def record_verified(self, event, provider="simulation"):
+        if provider == "paystack-live" or isinstance(event,dict) and str(event.get("id","")).startswith("paystack-live-"):
+            raise PermissionError("Live payments disabled")
         SCHEMAS["payment"].validate(event)
         if type(event["amount"]) is not int or event["amount"] >= 2**63:
             raise ValueError("Invalid payment amount")
@@ -216,7 +224,10 @@ class Store:
                 self.log(expired["order_id"], "worker_expired")
             self.db.execute("DELETE FROM claims WHERE until<=?", (now,))
             row = self.db.execute("""SELECT id,order_id,status,attempts FROM jobs
-                WHERE status='queued' AND due<=? ORDER BY due,rowid LIMIT 1""", (now,)).fetchone()
+                WHERE status='queued' AND due<=? AND NOT EXISTS (
+                    SELECT 1 FROM payment_cases c WHERE (c.oid IS NULL OR c.oid=jobs.order_id)
+                    AND (c.outcome IS NULL OR c.outcome IN ('lost','refunded')))
+                ORDER BY due,rowid LIMIT 1""", (now,)).fetchone()
             if not row:
                 return None
             job = dict(row, status="running", attempts=row["attempts"] + 1)
@@ -352,7 +363,10 @@ class Store:
         return token
 
     def recover(self, oid):
+        from operations import check_hold
         with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            check_hold(self.db,oid)
             if not self.db.execute("""UPDATE orders SET status='ready' WHERE id=? AND status='delivered'
                 AND id IN (SELECT oid FROM artifacts)""", (oid,)).rowcount:
                 raise ValueError("Cannot recover")

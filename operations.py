@@ -53,7 +53,7 @@ def housekeeping(db, now):
 
 def releasable(store, oid, customer):
     """Read-only eligibility hint. Repeat under the download write lock."""
-    from production import INDEX
+    from production.portfolio import INDEX
     from pricing import matches
     row = store.db.execute("""
         SELECT o.* FROM orders o
@@ -67,6 +67,8 @@ def releasable(store, oid, customer):
         JOIN artifacts f ON f.oid=o.id AND f.job=j.id AND f.customer=o.customer_id
         JOIN files d ON d.production_job_id=j.id AND d.quality='passed'
         WHERE o.id=? AND o.customer_id=? AND o.status='ready'
+        AND NOT EXISTS (SELECT 1 FROM payment_cases WHERE oid=o.id OR
+                            (oid IS NULL AND outcome IS NULL))
         AND NOT EXISTS (SELECT 1 FROM tickets t JOIN orders other ON other.id=t.oid
             WHERE t.resolved_by IS NULL AND (t.oid=o.id OR
                 (other.customer_id=o.customer_id AND t.topic='Security incident')))
@@ -80,7 +82,7 @@ def releasable(store, oid, customer):
 
 
 def catalogue(store, payment_modes):
-    from production import INDEX
+    from production.portfolio import INDEX, PRODUCTS
     from production.requirements import SCHEMAS
     from growth.listings import COPY
     from pricing import prices
@@ -88,6 +90,12 @@ def catalogue(store, payment_modes):
     offers = []
     for (kind, key), offer in INDEX.items():
         if not store.offered(key):
+            continue
+        if key in PRODUCTS:
+            item = PRODUCTS[key]
+            offers.append(dict(kind=kind, id=key, title=offer["title"], prices={"USD": offer["amount"]},
+                               schema=None, formats=["zip"], version=item["version"],
+                               summary=item["summary"], components=list(item["components"])))
             continue
         ext = COPY[key][0]
         amounts = {"USD": offer["amount"]}
@@ -99,6 +107,9 @@ def catalogue(store, payment_modes):
 
 
 def check_hold(db, oid):
+    if db.execute("""SELECT 1 FROM payment_cases WHERE (oid=? OR oid IS NULL)
+                     AND (outcome IS NULL OR outcome IN ('refunded','lost'))""", (oid,)).fetchone():
+        raise PermissionError("Payment under review")
     if db.execute("""SELECT 1 FROM orders target JOIN orders related
             ON related.customer_id=target.customer_id JOIN tickets t ON t.oid=related.id
             WHERE target.id=? AND t.resolved_by IS NULL AND

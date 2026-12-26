@@ -33,7 +33,8 @@ def report(store):
         AND detail='denied' AND created>=datetime('now','-5 minutes')""").fetchone()[0]
     overdue = db.execute("""SELECT count(*) FROM jobs WHERE status='queued' AND due>0 AND due<?""",
                          (now-300,)).fetchone()[0]
-    alerts = dict(payment_review=sum(1 for _ in payment_reviews(db)),
+    alerts = dict(payment_review=sum(1 for _ in payment_reviews(db)) + db.execute(
+                      "SELECT count(*) FROM payment_cases WHERE outcome IS NULL").fetchone()[0],
                   test_window_closed=bool(os.getenv("PAYSTACK_USD_TEST") and not merchant.current()),
                   worker_missing=not health["worker"], failed=health["failed"], urgent=health["urgent"],
                   stale_claims=stale, overdue_retries=overdue, denial_burst=denied>=12,

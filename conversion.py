@@ -90,7 +90,12 @@ def run(job, order, fields, fmt, renew, timeout=300):
                     pass
                 proc.wait()
     artifacts.validate("zip", data)
-    from production import make_production
+    from production import portfolio, make_production
+    if order["offer_id"] in portfolio.PRODUCTS:
+        if fields is not None or fmt != "zip":
+            raise ValueError("Unexpected workbook selection")
+        portfolio.verify(order["offer_id"], data)
+        return data
     bindings = {(order["id"], order["customer_id"], order["offer_id"]): fields} if fields else {}
     _, original = make_production(bindings)(job,order)
     with ZipFile(io.BytesIO(data)) as z:

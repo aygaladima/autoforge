@@ -11,6 +11,41 @@ function node(tag, text) {
   return n
 }
 function render({orders,offers,operator,health,reports,restricted,owner,paused}) {
+  el('payments').hidden=!owner
+  if(owner){
+    const config=reports.Configuration[0]
+    const active=config.paystack==='Test window'
+    el('paymentStatus').textContent='Test checkout · '+config.paystack+
+      (config.test_available?' · Timed approval installed':' · No valid host approval')
+    const button=el('windowButton')
+    button.textContent=active?'Close test window':'Allow authorized USD test window'
+    button.disabled=!config.test_available && !active
+    button.onclick=async()=>{
+      if(!active && !confirm('Confirm merchant approval, USD eligibility and separate owner authorization for testing.'))return
+      try{
+        await api('/payment-window','POST',{},JSON.stringify({allow:!active}))
+        await refresh()
+      }catch(err){el('message').textContent=err.message}
+    }
+    const cases=el('cases')
+    cases.replaceChildren()
+    for(const entry of reports['Payment cases'].filter(c=>!c.outcome)){
+      const line=node('p',entry.topic+' · '+(entry.oid||'Unmatched')+' · '+entry.received+' UTC ')
+      const review=node('button','Review case')
+      review.onclick=async()=>{
+        const order=entry.oid||prompt('Enter verified order ID or leave blank for an unrelated transaction.')
+        if(order===null)return
+        const outcome=prompt('Type refunded, lost or cleared after independent review. Use unrelated only for an unmatched external transaction.')
+        if(!outcome||!confirm('Record '+outcome+' for '+(order||'unrelated case')+'? This cannot be undone here.'))return
+        try{
+          await api('/payment-case','POST',{},JSON.stringify({case:entry.id,order,outcome}))
+          await refresh()
+        }catch(err){el('message').textContent=err.message}
+      }
+      line.append(review)
+      cases.append(line)
+    }
+  }
   el('pause').hidden=!owner
   el("policy").hidden=!owner
   if(owner){
@@ -28,7 +63,7 @@ function render({orders,offers,operator,health,reports,restricted,owner,paused})
       const line=node("div",o.title+" · "+(enabled?"Automatic":"Manual"))
       line.className="row"
       line.append(btn)
-      const listed=!reports.Controls.some(c=>c.name==="offer."+o.id && c.value==="0")
+      const listed=o.enabled===true
       btn.disabled=!listed
       const intake=node("button",listed?"Hold offer":"Approve private intake")
       intake.onclick=async()=>{
@@ -93,6 +128,16 @@ function render({orders,offers,operator,health,reports,restricted,owner,paused})
     const id=node('td',o.id.slice(0,10))
     id.title=o.id
     tr.append(id,node('td',o.kind+' / '+o.offer_id),cell,node('td',o.currency?o.verified_minor_units+' '+o.currency+' minor units':'—'),node('td',o.attempts??'—'),action)
+    if(operator && restricted && reports.Configuration[0].paystack==='Test window' && o.status==='pending'){
+      const reconcile=node('button','Verify payment')
+      reconcile.onclick=async()=>{
+        try{
+          await api('/reconcile','POST',{},JSON.stringify({id:o.id}))
+          await refresh()
+        }catch(err){el('message').textContent='Payment remains unverified. Review the provider record.'}
+      }
+      action.append(reconcile)
+    }
     if(operator && ['ready','exception','delivered'].includes(o.status)){
       const ready=o.status==='ready'
       const delivered=o.status==='delivered'

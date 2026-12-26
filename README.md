@@ -1,3 +1,5 @@
+**Phase 6 installation** — [Start here for Windows 11 and Linux](START-HERE.md). Use the private profile only. The developer sandbox examples below are separate.
+
 # AutoForge
 
 **Private release candidate.** Start with the [owner guide](OWNER.md). Review [technical acceptance and activation gates](ACCEPTANCE.md), [backup and rollback](RECOVERY.md), [security review](SECURITY-REVIEW.md) and [technical setup](RELEASE.md). The system runs independently on a private Linux host. Live payments, public sales and external campaigns are disabled.

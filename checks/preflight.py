@@ -15,6 +15,12 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
+def offline():
+    mode = os.environ.get("AUTOFORGE_OFFLINE","0")
+    require(mode in ("0","1"), "Invalid offline mode")
+    return mode=="1"
+
+
 def check_profile(services):
     require(set(services) == {"api","worker","edge"}, "Unexpected services")
     api, worker, edge = (services[name] for name in ("api","worker","edge"))
@@ -25,6 +31,8 @@ def check_profile(services):
                 and service.get("healthcheck",{}).get("test") and not service["healthcheck"].get("disable"),
                 "Private safeguards missing on "+name)
     for name, tag in IMAGES.items():
+        if offline():
+            tag = tag.replace(":local",":1.0.0-rc1")
         service = services[name]
         mounts = service.get("volumes", [])
         require(service["image"] == tag and not service.get("ports") and not service.get("entrypoint")
@@ -61,6 +69,8 @@ def docker(*args):
 def check_images(expected):
     ids = {}
     for role, tag in IMAGES.items():
+        if offline():
+            tag=tag.replace(":local",":1.0.0-rc1")
         image, = docker("image","inspect",tag)
         config = image["Config"]
         require(config["User"]=="10001" and not config.get("Entrypoint")
@@ -81,7 +91,17 @@ print(json.dumps({str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdig
 
 
 def main():
-    profile = docker("compose","-f","compose.private.yaml","config","--format","json")
+    overrides = ["-f","deploy/offline.yaml"] if offline() else []
+    profile = docker("compose","-f","compose.private.yaml",*overrides,"config","--format","json")
+    if offline():
+        services = profile["services"]
+        require(services["edge"]["image"]=="autoforge-edge:1.0.0-rc1"
+                and all(s.get("pull_policy")=="never" for s in services.values()),"Offline pulls forbidden")
+        manifest = json.loads((ROOT.parent/"offline/images.json").read_text())
+        for role, service in services.items():
+            image, = docker("image","inspect",service["image"])
+            require(image["Id"]==manifest[role] and image["Architecture"]=="amd64"
+                    and image["Os"]=="linux", "Wrong offline image "+role)
     check_profile(profile["services"])
     expected = inventory(ROOT)
     print(json.dumps(dict(verified_files=len(expected), images=check_images(expected),

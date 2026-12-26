@@ -1,0 +1,10 @@
+[Unit]
+Description=AutoForge private mTLS health check
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/autoforge/probe.env
+ExecStart=/usr/bin/python3 %h/autoforge/checks/monitor.py --host ${HOST} --port ${PORT} --ca ${CA} --cert ${CERT} --key ${KEY} --backup ${BACKUP} --max-age ${MAX_AGE}
+NoNewPrivileges=yes
+UMask=0077
+TimeoutStartSec=25

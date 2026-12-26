@@ -1,5 +1,9 @@
 # Agent 1 checkpoint
 
+## Phase 7 • v1.0.0-RC1
+
+Base ba61acd, runtime d3d569a. The owner archive records the final source revision and image IDs. Use START-HERE.md and OFFLINE.md for private installation. Evidence includes all nine offers, delivery variants, restore, rollback and payment simulations. The next step is owner review and a clean target-machine rehearsal. Keep credentials absent, public traffic off and campaign output local. January 8, 2027 Africa/Lagos remains the handover cutoff. Older entries are historical.
+
 PR #1 core-automation from main 46b3635. Foundation 660169e plus sandbox implementation. All five Python tests passed locally. Docker build with host CA bundle passed and disposable demo returned delivered with one attempt for 500 simulated USD minor units. Restore test verified database integrity and invalidation of grants. No live transactions.
 
 Next check PR feedback and Agent 2/3 adapter availability. Replace sample-only producer and catalog behind reviewed contracts, add external provider reconciliation before requesting live approval. No merge or release authorized here.

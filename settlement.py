@@ -6,35 +6,37 @@ import re
 import access
 
 
-def notice(store, event):
+def notice(store, event, domain="test"):
     """Only called for authenticated provider events. Never store the raw customer payload."""
     topic = event["event"]
     if not re.fullmatch(r"(refund|charge\.dispute)\.[a-z_]{1,40}", topic):
         return False
     data = event.get("data")
     data = data if isinstance(data, dict) else {}
-    if data.get("domain", "test") != "test":
+    if data.get("domain", domain) != domain:
         raise ValueError("Unexpected payment domain")
     tx = data.get("transaction")
     details = tx if isinstance(tx, dict) else {}
     ident = details.get("id", tx)
     reference = details.get("reference") or data.get("transaction_reference")
-    if details.get("domain","test") != "test":
+    if details.get("domain",domain) != domain:
         raise ValueError("Unexpected transaction domain")
     # A refund's own reference is not necessarily an order reference.
-    receipt = "paystack-test-"+str(ident) if type(ident) is int and ident > 0 else None
+    receipt = "paystack-"+domain+"-"+str(ident) if type(ident) is int and ident > 0 else None
     if not isinstance(reference,str) or not re.fullmatch("[a-f0-9]{32}",reference):
         reference = None
     fingerprint = hashlib.sha256(json.dumps(event,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+    if domain == "live":
+        fingerprint = "live-"+fingerprint
     db = store.db
     with db:
         db.execute("BEGIN IMMEDIATE")
         row = db.execute("""SELECT c.oid,p.id FROM checkout c JOIN orders o ON o.id=c.oid
             LEFT JOIN payments p ON p.order_id=c.oid
-            WHERE c.provider='paystack-test' AND o.currency='USD'
+            WHERE c.provider=? AND o.currency='USD'
             AND (c.oid=? OR p.id=?) AND (? IS NULL OR c.oid=?)
             AND (? IS NULL OR p.id IS NULL OR p.id=?)""",
-            (reference,receipt,reference,reference,receipt,receipt)).fetchone()
+            ('paystack-'+domain,reference,receipt,reference,reference,receipt,receipt)).fetchone()
         oid = row["oid"] if row else None
         if not db.execute("INSERT OR IGNORE INTO payment_cases(id,oid,topic) VALUES(?,?,?)",
                           (fingerprint,oid,topic)).rowcount:
@@ -65,8 +67,8 @@ def decide(store, actor, case, outcome, order):
         if outcome == "unrelated":
             if order or row["oid"]:
                 raise ValueError("Bound payment")
-        elif not db.execute("""SELECT 1 FROM checkout WHERE oid=? AND provider='paystack-test'""",
-                            (order,)).fetchone():
+        elif not db.execute("""SELECT 1 FROM checkout WHERE oid=? AND provider=?""",
+                            (order,"paystack-live" if case.startswith("live-") else "paystack-test")).fetchone():
             raise ValueError("Unknown checkout")
         if row["topic"] == "refund.processed" and outcome == "cleared":
             raise ValueError("Processed refunds stay withheld")

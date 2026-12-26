@@ -1,10 +1,14 @@
 # AutoForge owner guide
 
+**RC1 offline installations** — follow [OFFLINE.md](OFFLINE.md) for image import and restore. Set AUTOFORGE_OFFLINE=1 in each shell and insert `-f deploy/offline.yaml` after `-f compose.private.yaml` in direct Compose commands. Skip the source rebuild when using the verified images.
+
 See [commercial operations](growth/PHASE7.md) for the nine offers, acquisition controls and dashboard.
 
 **Release candidate for private use with synthetic data.** No public sales, live cards, outbound campaigns or recurring cloud tasks are enabled. No ChatGPT account is needed to run the software. The steps below use an existing computer. Stop if any step would require a purchase.
 
 See [START-HERE.md](START-HERE.md) for Windows 11, Linux and the lifecycle commands.
+
+For the bundled runtime use [OFFLINE.md](OFFLINE.md) to replace the network build and select the versioned images. The commands below with :local tags describe a source build.
 
 ## 1. Choose the right machine
 
@@ -62,7 +66,7 @@ setfacl -m u:10001:rwx "$BACKUPS"
 
 ## 3. Build and start the private profile
 
-Use the same source for both builds. Building requires package registry access. Add the BuildKit CA option described in [the technical guide](RELEASE.md) only when your network requires it. Never disable certificate checks.
+Use the same source for both builds. Building from source requires package registry access. The supplied runtime images do not. Add the BuildKit CA option described in [the technical guide](RELEASE.md) only when your network requires it. Never disable certificate checks.
 
 ```sh
 chmod 644 deploy/nginx.conf
@@ -101,7 +105,7 @@ Customers use the private hostname on port 8443 at /. Select a template and file
 
 ## 5. Keep payment and publication off
 
-The existing USD catalogue uses 7, 12, 9 and 6 dollars for pricing, planner, brief and billing. Paystack is the selected processor. Merchant review is pending. Leave all payment overlays off. The private profile refuses NGN configuration and never converts prices. Do not request, store or use a live key. See [merchant checks and test-only overlays](RELEASE.md#nigerian-merchant-and-pricing-gates) only after separate authorization. Rerunning setup changes the intake and automation settings and pauses operations. It never enables a provider.
+The nine prices are in [the USD catalogue](growth/PHASE7.md). The five new ZIP offers stay hidden until individually approved. Paystack is the selected processor. Merchant review is pending. Leave all payment overlays off. The private profile refuses NGN configuration and never converts prices. Do not request, store or use a live key. See [merchant checks and test-only overlays](RELEASE.md#nigerian-merchant-and-pricing-gates) only after separate authorization. Rerunning setup changes the intake and automation settings and pauses operations. It never enables a provider.
 
 ## 6. Daily checks and emergencies
 

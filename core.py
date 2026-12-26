@@ -168,8 +168,11 @@ class Store:
         return self.record_verified(json.loads(raw))
 
     def record_verified(self, event, provider="simulation"):
-        if provider == "paystack-live" or isinstance(event,dict) and str(event.get("id","")).startswith("paystack-live-"):
-            raise PermissionError("Live payments disabled")
+        import merchant
+        live_id = isinstance(event,dict) and str(event.get("id","")).startswith("paystack-live-")
+        if live_id or provider == "paystack-live":
+            if not (live_id and provider == "paystack-live" and merchant.live() and event.get("currency") == "USD"):
+                raise PermissionError("Live payments disabled")
         SCHEMAS["payment"].validate(event)
         if type(event["amount"]) is not int or event["amount"] >= 2**63:
             raise ValueError("Invalid payment amount")
@@ -177,7 +180,7 @@ class Store:
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             selected = self.db.execute("SELECT provider FROM checkout WHERE oid=?", (oid,)).fetchone()
-            if selected and provider != selected[0]:
+            if (live_id and not selected) or (selected and provider != selected[0]):
                 raise ValueError("Unrelated provider")
             previous = self.db.execute("SELECT * FROM payments WHERE id=?", (event["id"],)).fetchone()
             if previous and dict(previous) == event:

@@ -49,12 +49,12 @@ def payment_reviews(db):
         JOIN orders o ON o.id=c.oid
         LEFT JOIN payments p ON p.order_id=c.oid
         LEFT JOIN providers v ON v.oid=c.oid
-        WHERE c.provider IS NOT 'paystack-test' OR o.currency IS NOT 'USD'
+        WHERE c.provider IS NOT ? OR o.currency IS NOT 'USD'
            OR c.state IS NULL OR c.state NOT IN ('initializing','pending','verified')
            OR (c.state='initializing' AND NOT EXISTS (
-                SELECT 1 FROM audit a WHERE a.order_id=c.oid AND a.action='test_checkout_requested'
+                SELECT 1 FROM audit a WHERE a.order_id=c.oid AND a.action IN ('test_checkout_requested','live_checkout_requested')
                 AND a.created>datetime('now','-15 minutes')))
            OR (c.state='verified' AND (v.provider IS NOT c.provider OR p.status IS NOT 'verified'
                 OR p.currency IS NOT o.currency OR p.amount IS NOT o.amount))
            OR (c.state!='verified' AND p.id IS NOT NULL)
-        ORDER BY c.rowid""")
+        ORDER BY c.rowid""",("paystack-live" if merchant.live() else "paystack-test",))

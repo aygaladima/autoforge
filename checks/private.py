@@ -18,11 +18,14 @@ def cert(*args):
 
 
 def compose(*args, data=None):
-    subprocess.run(["docker","compose","-p",project,"-f","compose.private.yaml",*args],
+    offline = ["-f","deploy/offline.yaml"] if os.getenv("AUTOFORGE_OFFLINE")=="1" else []
+    subprocess.run(["docker","compose","-p",project,"-f","compose.private.yaml",*offline,*args],
                    env=dict(os.environ,FORGE_SECRETS=str(root)),input=data,check=True)
 
 
 def request(path, body=None, *, admin=False, session="", headers=None, expected=200, no_cert=False):
+    # Respect the shared edge limit of five requests per second.
+    time.sleep(0.22)
     ctx = ssl.create_default_context(cafile=str(root/"chain.pem"))
     if admin and not no_cert:
         ctx.load_cert_chain(root/"staff.pem", root/"staff.key")
@@ -88,6 +91,15 @@ for name in ['alice','bob']:
         assert {o["id"]:o["prices"] for o in catalogue["offers"]} == {
             "pricing-v1":{"USD":700}, "planner-v1":{"USD":1200},
             "brief-v1":{"USD":900}, "billing-v1":{"USD":600}}
+        extra = {"cash13-v1":1200, "reorder-v1":900, "followup-v1":800,
+                 "collections-v1":1600, "operations-v1":2200}
+        for offer in extra:
+            request("/controls",{"name":"offer."+offer,"value":True},session=owner,admin=True)
+        expanded=request("/catalogue",session=alice)
+        assert expanded["payment_modes"]==[] and len(expanded["offers"])==9
+        for offer in expanded["offers"]:
+            if offer["id"] in extra:
+                assert offer["formats"]==["zip"] and offer["prices"]=={"USD":extra[offer["id"]]}
         request("/controls",{"name":"auto.pricing-v1","value":True},session=alice,expected=404)
         request("/overview",admin=True,session=alice,expected=403)
         request("/my-orders",session=owner,expected=403)
@@ -126,7 +138,7 @@ s.record_verified(dict(id='synthetic',order_id={oid!r},amount=700,currency='USD'
         request("/download/"+oid,session=alice,headers=grant,expected=403)
         request("/logout",{},session=alice)
         request("/my-orders",session=alice,expected=403)
-        print("PASS TLS, staff mTLS, MFA, customer isolation, pause, XLSX, grant replay and logout")
+        print("PASS nine USD offers including five default holds, TLS, staff mTLS, MFA, customer isolation, pause, XLSX, grant replay and logout")
     except Exception:
         compose("logs","--tail","8","edge","api","worker")
         raise

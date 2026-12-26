@@ -78,7 +78,7 @@ Send JSON to POST /login with login, password and code when enrolled. Use the re
 
 ## Payments and Nigerian merchant checks
 
-The owner selected USD and Paystack. Merchant review is pending. Use the existing USD catalogue without conversion. Pricing, planner, brief and billing remain USD 7, 12, 9 and 6 respectively. Values sent to the provider are 700, 1200, 900 and 600 cents. No NGN price list has been invented.
+The owner selected USD and Paystack. Merchant review is pending. The nine order amounts in cents are 700, 1200, 900, 600, 1200, 900, 800, 1600 and 2200 in the order shown in [the reviewed catalogue](growth/PHASE7.md). No automatic exchange rate exists.
 
 The [Paystack OpenAPI source](https://github.com/PaystackOSS/openapi/blob/e12cea91b1c122a147d9af60b44e093348906dc7/dist/paystack.yaml) documents bearer credentials, initialization fields, currency subunits, the USD currency option and transaction verification. The [official PHP event handler](https://github.com/PaystackOSS/paystack-php/blob/9b107607323d13d2fde48cea7a753dd2a5bbf58b/src/Paystack/Event.php) verifies X-Paystack-Signature using HMAC-SHA512 over the raw body. Direct support and documentation pages were unavailable from the build network. API currency support does not establish eligibility for this merchant.
 
@@ -102,7 +102,7 @@ For a future private provider test, first obtain merchant approval, specific USD
 
 ### Payment exception runbook
 
-The production integration is staged offline. PaystackUSD prepares server-priced USD initialization data and checks independent lookup responses against live-domain fixtures. The live verification entry point refuses execution. The ledger rejects live receipt identifiers. There is no live key reader, registered live callback, live checkout or money-moving refund call in this release. Activation needs a separate implementation review and release. Never substitute a live key for a test key.
+RC1 shares the HTTPS initialization and independent verification transport between test and production adapters. It uses a server-selected reference and price, bearer authorization, bounded responses, an eight-second timeout and no redirects or proxy discovery. The private edge routes POST /paystack-test and POST /paystack-live. Only the matching configured domain can authenticate. The raw-body SHA512 HMAC and independent lookup must agree before the provider-bound ledger creates a job. Conflicting receipts are rejected, exact replays return false and a mismatched notice holds delivery. The live credential function always returns None. The live path is therefore unreachable without a separately reviewed source release. No environment change, approval file or dashboard action unlocks live execution. No automated refund or evidence submission is included.
 
 1. During an authorized test only, a pending order with an uncertain checkout result retains the reference. Select **Verify payment** against that pending order. A lookup must return the matching successful test transaction, currency, reference and integer cents. A signed success callback must agree with the lookup, including the transaction ID. Exact replays do not create a second job. A redirect or customer screenshot is insufficient.
 2. A signed refund.* or charge.dispute.* notice is a reason to hold delivery. A matching checkout loses outstanding grants and stops new production claims. A job already running can finish locally. Downloads stay blocked. An unmatchable notice pauses intake and blocks delivery globally, even after a simple resume. The application stores a digest, topic, timestamp and matching order where available. The digest deduplicates equivalent JSON. Distinct updates remain separate cases.
@@ -131,16 +131,9 @@ The streaming AES-256-GCM archive must authenticate before SQLite opens the reco
 
 No zero-cost public production host was verified. Domain renewal, redundant storage, monitoring, availability and payment fees must be budgeted or supplied by existing approved infrastructure. No trial, paid service or public deployment was activated.
 
-## Verification and release gates
+## Release decision
 
-- [x] Synthetic checkout, durable retries, authorization, backup authentication and disabled-account recovery tested locally.
-- [x] Desktop and mobile Chromium sandbox journeys for all four offers. Offline worker delivered XLSX, DOCX, PDF and ZIP and recovered the original bytes.
-- [x] Encrypted Compose recovery drill passed with old credentials disabled, grants revoked and two authorized downloads after recovery.
-- [x] Disposable private Compose with test certificates checked staff certificate enforcement, TOTP, pause, customer isolation, XLSX delivery, grant replay denial and logout.
-- [ ] Verify container CPU, memory and process enforcement on the intended host. This rootless test host lacks full cgroup enforcement. Rehearse full-volume restore and rollback there and verify external alerts.
-- [ ] Review the final merged commit, complete OS image scans and independent security review, configure trusted certificates and approve identity, support, retention and recovery procedures.
-- [ ] Confirm Nigerian merchant eligibility and run authorized provider tests including callbacks and reconciliation. All recorded payment tests use synthetic data.
-- [ ] Obtain separate owner authorization before any public deployment, campaign, catalogue publication or live payment work.
+Use [ACCEPTANCE.md](ACCEPTANCE.md) for the only activation checklist. [CHECKPOINT.md](CHECKPOINT.md) records the environment and results. [OFFLINE.md](OFFLINE.md) describes the versioned images and [OPERATIONS-RC1.md](OPERATIONS-RC1.md) covers timers, alerting and costs.
 
 ## Repeat the extended verification
 

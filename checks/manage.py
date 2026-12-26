@@ -27,6 +27,14 @@ def external(name, directory):
 
 def main(action, recovered=False, archive=None):
     compose = ["docker","compose","-f","compose.private.yaml"]
+    worker = "autoforge-worker:local"
+    if os.environ.get("AUTOFORGE_OFFLINE","0") not in ("0","1"):
+        raise ValueError("Invalid offline mode")
+    if os.environ.get("AUTOFORGE_OFFLINE")=="1":
+        compose.extend(["-f","deploy/offline.yaml"])
+        worker = "autoforge-worker:1.0.0-rc1"
+        if action in ("backup","verify","restore"):
+            run(sys.executable,"checks/preflight.py")
     db = "/data/state.db"
     if recovered:
         compose.extend(["-f","deploy/recovered.yaml"])
@@ -76,7 +84,7 @@ def main(action, recovered=False, archive=None):
             raise ValueError("Missing backup")
         run("docker","run","--rm","--pull=never","--network","none","--read-only","--cap-drop","ALL",
             "--tmpfs","/tmp:rw,nosuid,nodev,noexec,size=256m",*secret,"-v",str(path)+":/verify.afb:ro",
-            "autoforge-worker:local","python","vault.py","verify","/verify.afb")
+            worker,"python","vault.py","verify","/verify.afb")
         if action == "restore":
             run(*offline,*secret,"-v",str(path)+":/verify.afb:ro","worker","python","vault.py",
                 "restore","/verify.afb","/data/recovered.db")

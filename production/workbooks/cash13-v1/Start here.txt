@@ -1,0 +1,12 @@
+13-week cash forecast  |  AutoForge 1.0  |  USD
+
+Unzip first. Keep a clean backup. Open Worked example in LibreOffice Calc and compare the PDF. Save Working copy under a new name. Enter only blue cells. Green cells contain formulas. A dash means zero. Use real dates between 2000 and 2099 and amounts to two decimals. Do not paste over validations, sort individual columns or insert rows.
+
+1. Set C5 to your first Monday. Enter the bank balance just before that week in E5 and the minimum balance you want to keep in G5.
+2. Fill C10:F22 with cash expected to move each week. Enter positive receipts and positive payments. Blank flows count as zero. Include rent, debt and tax payments in Other out. Count each payment once.
+3. Check the lowest close and peak reserve gap. In the example a low of -180 against a 500 reserve produces a 680 gap, even though the quarter ends at 1,935. Try moving a purchase to a later week in a copy and compare both weeks.
+4. Replace estimates with actual amounts weekly. For a new period carry over the reconciled closing balance. Weekly totals can hide a shortfall midweek. Check daily payment dates separately.
+
+If results look stale, enable AutoCalculate and press Ctrl+Shift+F9 in Calc. If a formula was replaced, copy inputs into a fresh file. Verify totals before acting. Check long labels and large figures in print preview. Keep business records private.
+
+Checked with LibreOffice Calc 26.8.3.1 on Linux. Native Excel, mobile and browser editors remain unverified. The PDF is a static example.

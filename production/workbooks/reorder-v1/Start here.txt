@@ -1,0 +1,12 @@
+Stock & reorder planner  |  AutoForge 1.0  |  USD
+
+Unzip first. Keep a clean backup. Open Worked example in LibreOffice Calc and compare the PDF. Save Working copy under a new name. Enter only blue cells. Green cells contain formulas. A dash means zero. Use real dates between 2000 and 2099 and amounts to two decimals. Do not paste over validations, sort individual columns or insert rows.
+
+1. Enter up to 20 unique short item codes and whole unit counts. Use simple letters, digits and hyphens. Fill A:F including zeroes. Count only usable inventory and confirmed outstanding deliveries.
+2. Set a trigger that covers typical demand during lead time plus a buffer. Set the target at or above the trigger. Enter your purchase cost per unit in USD.
+3. Example — 8 available plus 4 incoming is at or below the trigger of 15. A target of 40 suggests 28 units at 2.50, costing 70. Change incoming to 8 and the suggestion drops to zero.
+4. Fix every Check row before using totals. Check rows contribute no cost. Items counts filled codes, including duplicates. Review pack sizes, arrival dates, freight, taxes and cash before ordering. Update quantities on receipt. This is a snapshot with no automatic purchasing.
+
+If results look stale, enable AutoCalculate and press Ctrl+Shift+F9 in Calc. If a formula was replaced, copy inputs into a fresh file. Verify totals before acting. Check long labels and large figures in print preview. Keep business records private.
+
+Checked with LibreOffice Calc 26.8.3.1 on Linux. Native Excel, mobile and browser editors remain unverified. The PDF is a static example.

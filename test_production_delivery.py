@@ -67,6 +67,112 @@ class Delivery(unittest.TestCase):
         result = subprocess.run([sys.executable, "-c", code, str(self.path)], timeout=110)
         self.assertEqual(result.returncode, expected)
 
+    def test_portfolio_delivery(self):
+        """Owner opt-in, checkout fixture, independent worker and one-use downloads."""
+        from production.portfolio import PRODUCTS
+        prices = {"cash13-v1": 1200, "reorder-v1": 900, "followup-v1": 800,
+                  "collections-v1": 1600, "operations-v1": 2200}
+        self.assertEqual(prices.keys(), PRODUCTS.keys())
+        store = application(self.path)
+        self.addCleanup(store.db.close)
+        self.api = self.enterContext(HTTPServer(("127.0.0.1", 0),
+            handler(store, "a"*32, "b"*32, restricted=True)))
+        self.api.timeout = 10
+        owner = {"id": "owner", "role": "owner"}
+
+        def customer(name):
+            password = "local-synthetic-password"
+            access.enroll(store.db, name, "customer", password)
+            return "Bearer " + access.login(store.db, name, password)
+
+        other = customer("other-buyer")
+        orders = {}
+        for n, (key, price) in enumerate(prices.items()):
+            buyer = customer("workbook-buyer-" + str(n))
+            headers = {"X-Kind": "product", "X-Offer": key, "X-Expected-Amount": str(price),
+                       "Idempotency-Key": "%032x" % n}
+            self.api_request("POST", "/orders", buyer, 403, **headers)
+            with self.assertRaises(ValueError):
+                access.control(store.db, owner, "auto."+key, True)
+            access.control(store.db, owner, "offer."+key, True)
+            access.control(store.db, owner, "auto."+key, True)
+            _, raw = self.api_request("GET", "/catalogue", buyer, 200)
+            row, = (o for o in json.loads(raw)["offers"] if o["id"] == key)
+            self.assertEqual((row["prices"], row["formats"], row["schema"], row["version"]),
+                             ({"USD": price}, ["zip"], None, "1.0"))
+            _, raw = self.api_request("POST", "/orders", buyer, 201, **headers)
+            oid = json.loads(raw)["id"]
+            _, replay = self.api_request("POST", "/orders", buyer, 201, **headers, **{"X-Format":"zip"})
+            self.assertEqual(json.loads(replay)["id"], oid)
+            self.api_request("POST", "/download/"+oid, buyer, 403, b"{}")
+            with store.db:
+                store.db.execute("INSERT INTO checkout VALUES(?, 'paystack-test','pending')", (oid,))
+            event = dict(SAMPLES["payment"], id=oid, order_id=oid, amount=price)
+            self.assertTrue(store.record_verified(event, "paystack-test"))
+            orders[oid] = key, buyer
+
+        access.control(store.db, owner, "paused", True)
+        self.run_until(lambda: store.health()["worker"])
+        access.control(store.db, owner, "paused", False)
+        self.run_until(lambda: all(r["status"] in ("ready", "exception") for r in store.dashboard()))
+        for oid, (key, buyer) in orders.items():
+            with self.subTest(key=key):
+                # Separate sessions keep deliberate denials below the per-peer failure cap.
+                self.api = self.enterContext(HTTPServer(("127.0.0.1", 0),
+                    handler(store, "a"*32, "b"*32, restricted=True)))
+                self.api.timeout = 10
+                _, raw = self.api_request("GET", "/my-orders", buyer, 200)
+                row, = json.loads(raw)
+                self.assertEqual((row["id"], row["format"], row["automatic"]), (oid, "zip", True))
+                path = "/download/"+oid
+                self.api_request("POST", path, buyer, 400, b'{"customer":"other"}')
+                self.api_request("POST", path, other, 403, b"{}")
+                headers, data = self.api_request("POST", path, buyer, 200, b"{}")
+                self.assertEqual(headers["Content-Type"], artifacts.MIME["zip"])
+                self.assertEqual(headers["X-Artifact-SHA256"], PRODUCTS[key]["sha256"])
+                self.assertEqual(artifacts.validate("zip", data), PRODUCTS[key]["sha256"])
+                self.api_request("POST", path, buyer, 403, b"{}")
+                store.recover(oid)
+                self.api_request("POST", path, buyer, 403, b"{}")
+                grant = {"X-Grant": store.approve(oid)}
+                self.api_request("GET", path, other, 403, **grant)
+                _, recovered = self.api_request("GET", path, buyer, 200, **grant)
+                self.assertEqual(recovered, data)
+                self.api_request("GET", path, buyer, 403, **grant)
+
+    def test_portfolio_lost_claim(self):
+        from production.portfolio import PRODUCTS
+        store = application(self.path)
+        self.addCleanup(store.db.close)
+        for key, item in PRODUCTS.items():
+            with self.subTest(key=key):
+                access.control(store.db, {"role":"owner", "id":"owner"}, "offer."+key, True)
+                oid = self.enqueue(store, key, None, "zip")
+                self.run_worker(CRASH, 73)
+                self.run_worker(RESUME)
+                row = next(r for r in store.dashboard() if r["id"] == oid)
+                self.assertEqual((row["status"], row["attempts"]), ("ready", 2))
+                data = store.download(oid, store.approve(oid), "review-buyer")
+                self.assertEqual(artifacts.validate("zip", data), item["sha256"])
+
+    def test_portfolio_refusals(self):
+        store = application(self.path)
+        self.addCleanup(store.db.close)
+        key = "cash13-v1"
+        actor = {"role": "owner", "id": "owner"}
+        with self.assertRaises(PermissionError):
+            access.control(store.db, {"role":"operator"}, "offer."+key, True)
+        access.control(store.db, actor, "offer."+key, True)
+        for bad in (dict(output="pdf"), dict(output="docx"), dict(output="xlsx"),
+                    dict(currency="NGN"), dict(fields={}), dict(expected="1")):
+            with self.assertRaises(ValueError):
+                store.create({"id":"buyer"}, "product", key, **bad)
+        self.assertFalse(store.dashboard())
+        access.control(store.db, actor, "auto."+key, True)
+        access.control(store.db, actor, "offer."+key, False)
+        self.assertFalse(store.offered(key))
+        self.assertIsNone(store.db.execute("SELECT 1 FROM controls WHERE name=?", ("auto."+key,)).fetchone())
+
     def test_flat_restart(self):
         for key, choice in CASES:
             with self.subTest(offer=key, choice=choice):
@@ -250,6 +356,78 @@ class Delivery(unittest.TestCase):
                 self.assertEqual(recovered, data)
                 self.assertEqual(store.db.execute(
                     "SELECT count(*) FROM artifacts WHERE oid=?", (oid,)).fetchone()[0], 1)
+
+    @unittest.skipUnless(os.getenv("AUTOFORGE_EXPORT_TESTS") == "1", "Requires LibreOffice")
+    def test_automatic_catalogue_after_restart(self):
+        """Exercise every private catalogue choice with a disposable receipt fixture."""
+        store = application(self.path)
+        self.addCleanup(store.db.close)
+        self.api = self.enterContext(HTTPServer(("127.0.0.1", 0),
+            handler(store, "a"*32, "b"*32, restricted=True)))
+        self.api.timeout = 10
+        orders = {}
+        for index, (key, choice) in enumerate(CASES):
+            name = f"acceptance-{index}"
+            password = "synthetic-review-password"
+            access.enroll(store.db, name, "customer", password)
+            buyer = "Bearer " + access.login(store.db, name, password)
+            _, raw = self.api_request("GET", "/catalogue", buyer, 200)
+            offers = {o["id"]: o for o in json.loads(raw)["offers"]}
+            self.assertEqual(set(offers), {case[0] for case in CASES})
+            offer = offers[key]
+            flat, office = (("fods", "xlsx") if key in ("pricing-v1", "planner-v1")
+                            else ("fodt", "docx"))
+            self.assertEqual(offer["formats"], [flat, office, "pdf", "zip"])
+            fields = None
+            if choice:
+                fields = dict(EXAMPLES[key], **choice, business="Acceptance Press")
+                if key == "billing-v1":
+                    fields.update(reference="I-017" if choice["type"] == "Invoice" else "Q-017",
+                                  quantity=3, unit_minor=331)
+            access.control(store.db, {"id": "owner", "role": "owner"}, "auto."+key, True)
+            for fmt in offer["formats"]:
+                headers = {"X-Kind": offer["kind"], "X-Offer": key, "X-Currency": "USD",
+                           "X-Expected-Amount": str(offer["prices"]["USD"])}
+                if fmt != flat:
+                    headers["X-Format"] = fmt
+                body = json.dumps(fields).encode() if fields else None
+                _, raw = self.api_request("POST", "/orders", buyer, 201, body, **headers)
+                order = json.loads(raw)
+                oid = order["id"]
+                self.assertEqual(order["amount"], offer["prices"]["USD"])
+                with store.db:
+                    store.db.execute("INSERT INTO checkout VALUES(?, 'paystack-test','pending')", (oid,))
+                receipt = dict(SAMPLES["payment"], id=oid, order_id=oid, amount=order["amount"])
+                self.assertTrue(store.record_verified(receipt, "paystack-test"))
+                orders[oid] = buyer, fmt, office, render.render(oid, key, fields or {})
+        self.assertEqual(len(orders), 20)
+        # Stop the first worker before it can claim a job. No fields
+        # are passed to either worker. Actual post-claim loss is in test_bundle_review.
+        access.control(store.db, {"id": "owner", "role": "owner"}, "paused", True)
+        self.run_until(lambda: store.health()["worker"])
+        access.control(store.db, {"id": "owner", "role": "owner"}, "paused", False)
+        self.run_until(lambda: all(r["status"] in ("ready", "exception") for r in store.dashboard()))
+        for oid, (buyer, fmt, office, original) in orders.items():
+            with self.subTest(oid=oid, fmt=fmt):
+                _, raw = self.api_request("GET", "/my-orders", buyer, 200)
+                row = next(o for o in json.loads(raw) if o["id"] == oid)
+                self.assertEqual((row["automatic"], row["format"]), (True, fmt))
+                path = "/download/" + oid
+                headers, data = self.api_request("POST", path, buyer, 200, b"{}")
+                self.assertEqual(headers["Content-Type"], artifacts.MIME[fmt])
+                self.assertEqual(headers["X-Artifact-SHA256"], artifacts.validate(fmt, data))
+                if fmt in ("fods", "fodt"):
+                    self.assertEqual(data, original)
+                else:
+                    self.check_files(fmt, office, original, data)
+                if fmt == "zip":
+                    self.api_request("POST", path, buyer, 403, b"{}")
+                store.recover(oid)
+                _, raw = self.api_request("GET", "/my-orders", buyer, 200)
+                self.assertFalse(next(o for o in json.loads(raw) if o["id"] == oid)["automatic"])
+                _, recovered = self.api_request("GET", path, buyer, 200,
+                                                **{"X-Grant": store.approve(oid)})
+                self.assertEqual(recovered, data)
 
     def check_files(self, fmt, office, original, data):
         source = ET.fromstring(original)

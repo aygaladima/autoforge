@@ -80,3 +80,11 @@ Preserved the private Phase 3 commit abffc46 and all five original ZIPs. The pub
 Networkless Python 3.12 worker tests with both AUTOFORGE_EXPORT_TESTS=1 and AUTOFORGE_REVIEW_DIR set to the preserved files passed 82 discovery and 12 listing checks. The same production changes with #8 growth at 3d3b36b passed 94 discovery and 14 listing checks including I-017. Both runs used synthetic orders. Each of 15 commercial downloads also recovered byte-for-byte on a fresh grant with one stored artifact. Five independent flat journeys and 18 invalid snapshot cases passed. No buyer fields were resubmitted. See [backup procedure](BACKUPS.md) and [inventory](INVENTORY.md).
 
 Next actions for Agent 1 are to retain the #10 per-order path and integrate the Growth correction from #8. Agent 3 should compare the merged invoice selection to its I-017 preview before release. Owner approval, market review and legacy rights remain open. No native Microsoft Office support, live payment or release authorization.
+
+## Phase 7 · 2026-12-26 Africa/Lagos
+
+Branch phase7-portfolio from merged main 258d06f. See [PORTFOLIO.md](PORTFOLIO.md) for the five versioned IDs, reviewed SHA-256 manifest, regeneration steps and Growth interface. Four original IDs and prices retained. No schema changes. Original service revision preserved. No payment changes or release archive.
+
+Local discovery ran 130 tests with five conditional skips and all 14 listing tests passed. The isolated Linux worker also exercised all original catalogue formats. All five new products passed synthetic authenticated order, restart, download, replay denial, cross-account denial, recovery and interrupted-claim retry tests. Rebuilt spreadsheets matched formulas and saved values in all six masters. Individual and combined ZIPs match Phase 6 hashes.
+
+Pending Agent 1 review of Core integration and Agent 3 review of listing scope. Owner approval, terms and distribution rights remain pending. No offer approvals were applied outside temporary tests. Native Office untested. Leave public deployment, live payments, provider tests and publication off. Agent 1 owns final packaging.

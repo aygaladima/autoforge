@@ -63,7 +63,7 @@ function render({orders,offers,operator,health,reports,restricted,owner,paused})
       const line=node("div",o.title+" · "+(enabled?"Automatic":"Manual"))
       line.className="row"
       line.append(btn)
-      const listed=!reports.Controls.some(c=>c.name==="offer."+o.id && c.value==="0")
+      const listed=o.enabled===true
       btn.disabled=!listed
       const intake=node("button",listed?"Hold offer":"Approve private intake")
       intake.onclick=async()=>{

@@ -1,0 +1,6 @@
+Weekly review  |  AutoForge 1.0  |  USD
+Unzip all folders. Read each Start here and proposed licence before use.
+1. Update the follow-up tracker. Check overdue balances and confirm collection dates.
+2. Review reorder costs. Confirm delivery terms and schedule vendor payments.
+Finally, enter expected cash movements in the forecast. Count each receipt and payment once. Check reserve gaps before committing funds. Save dated copies each week.
+These are independent workbooks. Transfer amounts manually. No connections or automatic sync are required.

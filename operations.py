@@ -53,7 +53,7 @@ def housekeeping(db, now):
 
 def releasable(store, oid, customer):
     """Read-only eligibility hint. Repeat under the download write lock."""
-    from production import INDEX
+    from production.portfolio import INDEX
     from pricing import matches
     row = store.db.execute("""
         SELECT o.* FROM orders o
@@ -82,7 +82,7 @@ def releasable(store, oid, customer):
 
 
 def catalogue(store, payment_modes):
-    from production import INDEX
+    from production.portfolio import INDEX, PRODUCTS
     from production.requirements import SCHEMAS
     from growth.listings import COPY
     from pricing import prices
@@ -90,6 +90,12 @@ def catalogue(store, payment_modes):
     offers = []
     for (kind, key), offer in INDEX.items():
         if not store.offered(key):
+            continue
+        if key in PRODUCTS:
+            item = PRODUCTS[key]
+            offers.append(dict(kind=kind, id=key, title=offer["title"], prices={"USD": offer["amount"]},
+                               schema=None, formats=["zip"], version=item["version"],
+                               summary=item["summary"], components=list(item["components"])))
             continue
         ext = COPY[key][0]
         amounts = {"USD": offer["amount"]}

@@ -17,6 +17,7 @@ jobs:
           log="$RUNNER_TEMP/discovery.log"
           if ! python -m unittest discover -v 2>&1 | tee "$log"; then
             sed -nE 's/^(FAIL|ERROR): ([A-Za-z0-9_.]+).*/::error::\1 in \2/p' "$log"
+            sed -nE 's/^  File ".*\/(test_[A-Za-z0-9_]+.py)", line ([0-9]+),.*/::error file=\1,line=\2::Test traceback/p; s/^([[:alnum:]_.]+(Error|Exception|Read|Timeout)):.*/::error::\1/p' "$log"
             exit 1
           fi
       - run: python -m unittest growth.check_listings

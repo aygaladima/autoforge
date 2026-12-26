@@ -125,6 +125,7 @@ class Delivery(unittest.TestCase):
                 row, = json.loads(raw)
                 self.assertEqual((row["id"], row["format"], row["automatic"]), (oid, "zip", True))
                 path = "/download/"+oid
+                self.api_request("POST", path, buyer, 400, b'{"customer":"other"}')
                 self.api_request("POST", path, other, 403, b"{}")
                 headers, data = self.api_request("POST", path, buyer, 200, b"{}")
                 self.assertEqual(headers["Content-Type"], artifacts.MIME["zip"])

@@ -142,6 +142,11 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                     return self.reply(200, {"applied": applied})
                 automatic = restricted and self.command == "POST"
                 if (self.command == "GET" or automatic) and self.path.startswith("/download/"):
+                    # Consume the shop's bounded POST body before sending a one-use file.
+                    # Closing a socket with unread request bytes can reset a large transfer.
+                    if automatic and self.headers.get("Content-Length", "0") != "0":
+                        if self.payload():
+                            raise ValueError("Unexpected download fields")
                     if not auth.startswith("Bearer "):
                         raise PermissionError()
                     meta = store.db.execute("SELECT ext,sha FROM artifacts WHERE oid=?", (self.path[10:],)).fetchone()

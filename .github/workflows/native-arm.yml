@@ -1,0 +1,26 @@
+name: Native ARM64 private rehearsal
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'phase8-a1'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/tools"
+          source "$RUNNER_TEMP/tools/bin/activate"
+          pip install --only-binary=:all: --require-hashes -r requirements-linux-arm64.lock
+          bash checks/arm64.sh
+          AUTOFORGE_A1=1 python checks/private.py
+          stats=$(python checks/throughput.py)
+          echo "::notice title=45 ARM64 synthetic orders::$(echo "$stats" | tr -d '\n')"
+          python -m unittest checks.test_a1 checks.test_rc_operations
+          docker run --rm --network none --read-only --cap-drop ALL --cpus 1.1 --memory 3g --pids-limit 128 \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m -e AUTOFORGE_EXPORT_TESTS=1 \
+            autoforge-worker:local python -m unittest test_production_exports.OfficeRoundTrip
+          systemd-analyze verify deploy/a1/*.service deploy/a1/*.timer

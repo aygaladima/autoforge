@@ -19,6 +19,8 @@ def cert(*args):
 
 def compose(*args, data=None):
     offline = ["-f","deploy/offline.yaml"] if os.getenv("AUTOFORGE_OFFLINE")=="1" else []
+    if os.getenv("AUTOFORGE_A1") == "1":
+        offline = ["-f","deploy/a1.yaml"]
     subprocess.run(["docker","compose","-p",project,"-f","compose.private.yaml",*offline,*args],
                    env=dict(os.environ,FORGE_SECRETS=str(root)),input=data,check=True)
 

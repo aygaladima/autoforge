@@ -1,0 +1,8 @@
+[Unit]
+Description=Check AutoForge drafts
+[Timer]
+Unit=autoforge-task@drafts.service
+OnCalendar=hourly
+Persistent=true
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=AutoForge private %i
+After=autoforge.service
+Requisite=autoforge.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/autoforge
+ExecStart=/usr/bin/python3 checks/a1.py %i
+TimeoutStartSec=600
+UMask=0077

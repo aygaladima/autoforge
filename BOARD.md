@@ -1,5 +1,7 @@
 # Integration board
 
+**Phase 8** — Agent 1 integrates merged production and acquisition modules through PR #19. Native A1 private rehearsal only. Account review and host acceptance pending. See [OCI-A1.md](OCI-A1.md).
+
 **Phase 7** — Agent 2 portfolio (#16) and Agent 3 storefront and acquisition (#17) are integrated on top of #15. Agent 1 verified the combined catalogue, delivery, payment holds and recovery. Preserve the five default holds and coordinate any price, ID or licence changes before rebuilding. Owner review pending. See [ACCEPTANCE.md](ACCEPTANCE.md). Earlier assignments below are historical.
 
 |Priority and owner|Work and dependency|Acceptance|Status|

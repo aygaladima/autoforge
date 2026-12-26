@@ -1,5 +1,9 @@
 # AutoForge architecture
 
+## Phase 8
+
+The optional native A1 profile reuses the RC1 private API, one isolated worker and loopback TLS gateway. Host systemd units supervise the stack and run a separate networkless acquisition job. No second order queue. Registered payment verifiers are selected by server code. Unknown providers and Bachs fail closed. See [OCI-A1.md](OCI-A1.md).
+
 ## RC1 baseline
 
 The integrated main at ba61acd includes the nine-offer portfolio and storefront. Earlier handoff notes below describe how the contracts evolved. The current worker accepts the reviewed binary envelopes and workbook ZIPs. Paystack live transport and signed event handling are implemented behind a closed credential source. No supported setting unlocks it. The only release decision record is [ACCEPTANCE.md](ACCEPTANCE.md).

@@ -19,3 +19,4 @@
 **/paystack.test
 **/ngn.json
 **/paystack.approval
+!requirements-linux-arm64.lock

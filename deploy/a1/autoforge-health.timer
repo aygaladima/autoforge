@@ -1,0 +1,8 @@
+[Unit]
+Description=Check AutoForge health
+[Timer]
+Unit=autoforge-task@health.service
+OnBootSec=5min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target

@@ -35,6 +35,10 @@ def main(action, recovered=False, archive=None):
         worker = "autoforge-worker:1.0.0-rc1"
         if action in ("backup","verify","restore"):
             run(sys.executable,"checks/preflight.py")
+    if os.getenv("AUTOFORGE_A1") == "1":
+        if os.getenv("AUTOFORGE_OFFLINE") == "1":
+            raise ValueError("Use the native A1 images")
+        compose.extend(["-f","deploy/a1.yaml"])
     db = "/data/state.db"
     if recovered:
         compose.extend(["-f","deploy/recovered.yaml"])

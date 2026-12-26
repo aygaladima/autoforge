@@ -1,0 +1,23 @@
+[Unit]
+Description=AutoForge private native stack
+Requires=docker.service
+After=docker.service network-online.target
+PartOf=docker.service
+Wants=network-online.target
+StartLimitIntervalSec=900
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/autoforge
+ExecStart=/usr/bin/python3 checks/a1.py start
+ExecStop=/usr/bin/python3 checks/a1.py stop
+ExecStopPost=/usr/bin/python3 checks/a1.py stop
+Restart=on-failure
+RestartSec=60
+TimeoutStartSec=420
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import platform
 from pathlib import Path
 import subprocess
 import sys
@@ -53,7 +54,8 @@ def check_profile(services):
 
 def inventory(root):
     files = list(root.glob("*.py"))
-    files += [root/name for name in ("storage.sql","requirements-linux-amd64.lock",
+    arch = "arm64" if platform.machine() in ("aarch64", "arm64") else "amd64"
+    files += [root/name for name in ("storage.sql",f"requirements-linux-{arch}.lock",
                                      "checks/exports.py","deploy/nginx.conf")]
     for folder in ("contracts","growth","production","ui"):
         files.extend(p for p in (root/folder).rglob("*") if p.is_file() and "__pycache__" not in p.parts)
@@ -92,7 +94,19 @@ print(json.dumps({str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdig
 
 def main():
     overrides = ["-f","deploy/offline.yaml"] if offline() else []
+    if os.getenv("AUTOFORGE_A1") == "1":
+        require(not offline(), "AMD64 offline images cannot run on A1")
+        overrides = ["-f","deploy/a1.yaml"]
     profile = docker("compose","-f","compose.private.yaml",*overrides,"config","--format","json")
+    if os.getenv("AUTOFORGE_A1") == "1":
+        require(platform.machine() == "aarch64", "Expected Linux A1 host")
+        for role, service in profile["services"].items():
+            image, = docker("image","inspect",service["image"])
+            require(image["Architecture"]=="arm64" and image["Os"]=="linux"
+                    and service["pull_policy"]=="never", "Expected local ARM64 image")
+            cpu, memory = {"api":(.55,1024),"edge":(.15,192),"worker":(1.1,3072)}[role]
+            require(float(service["cpus"]) == cpu and int(service["mem_limit"]) == memory*1048576,
+                    "Unexpected A1 resource envelope")
     if offline():
         services = profile["services"]
         require(services["edge"]["image"]=="autoforge-edge:1.0.0-rc1"

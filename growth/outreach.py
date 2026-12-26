@@ -49,6 +49,23 @@ def referral_enabled(key):
         return False
 
 
+def prepare_draft(db, person, campaign):
+    """Caller holds the register write transaction."""
+    if not db.in_transaction or not re.fullmatch("demo-[0-9]{4}", person):
+        raise ValueError("Expected a synthetic register entry")
+    allowed = db.execute("SELECT 1 FROM consent WHERE person=? AND state='confirmed' AND purpose=?",
+                         (person, PURPOSE)).fetchone()
+    if not allowed or not enabled(db, "global") or not enabled(db, campaign):
+        result = "blocked"
+    else:
+        path, title, summary = CAMPAIGNS[campaign]
+        body = f"{summary}\nRead the guide locally at {path}.\nDemo only. Withdraw in the local register."
+        change = db.execute("INSERT OR IGNORE INTO drafts VALUES(?,?,?,?,'review')",
+                            (person, campaign, title, body))
+        result = "owner review" if change.rowcount else "duplicate"
+    return result
+
+
 def run(db, action, person=None, campaign=None, raw=None):
     """Serialize every decision with its audit entry. No customer addresses accepted."""
     if action not in ACTIONS:
@@ -89,16 +106,7 @@ def run(db, action, person=None, campaign=None, raw=None):
                 db.execute("INSERT OR REPLACE INTO consent VALUES(?,?,?)", (person, new, PURPOSE))
                 result = new
         elif action == "draft":
-            allowed = db.execute("SELECT 1 FROM consent WHERE person=? AND state='confirmed' AND purpose=?",
-                                 (person, PURPOSE)).fetchone()
-            if not allowed or not enabled(db, "global") or not enabled(db, campaign):
-                result = "blocked"
-            else:
-                path, title, summary = CAMPAIGNS[campaign]
-                body = f"{summary}\nRead the guide locally at {path}.\nDemo only. Withdraw in the local register."
-                change = db.execute("INSERT OR IGNORE INTO drafts VALUES(?,?,?,?,'review')",
-                                    (person, campaign, title, body))
-                result = "owner review" if change.rowcount else "duplicate"
+            result = prepare_draft(db, person, campaign)
         elif action == "review":
             output["drafts"] = db.execute("""SELECT person,campaign,subject,body FROM drafts
                 WHERE status='review' ORDER BY person,campaign""").fetchall()

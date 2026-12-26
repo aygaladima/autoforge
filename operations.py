@@ -103,6 +103,11 @@ def catalogue(store, payment_modes):
             amounts["NGN"] = ngn[key]
         offers.append(dict(kind=kind, id=key, title=offer["title"], prices=amounts,
                            schema=SCHEMAS.get(key), formats=[ext, "xlsx" if ext=="fods" else "docx", "pdf", "zip"]))
+    from growth.positioning import enrich
+    from growth.listings import PREVIEWS
+    enrich(offers)
+    for offer in offers:
+        offer["previews"] = PREVIEWS[offer["id"]]
     return dict(offers=offers, topics=ESCALATE, payment_modes=payment_modes, paused=store.paused())
 
 

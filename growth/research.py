@@ -3,10 +3,15 @@ import json
 import re
 from datetime import UTC, datetime
 
-from production import INDEX
+from production.portfolio import INDEX
 
 # Map specific phrases to possible template fits. Never treat a hit as a sale.
 TERMS = {
+    "cash13-v1": ("cash forecast template", "13-week cash forecast"),
+    "reorder-v1": ("reorder spreadsheet", "stock planning workbook"),
+    "followup-v1": ("invoice tracker", "quotation tracker"),
+    "collections-v1": ("collections and cash workbook",),
+    "operations-v1": ("stock and cash planning templates",),
     "pricing-v1": ("pricing spreadsheet", "gross margin", "price calculator"),
     "planner-v1": ("custom pricing workbook", "custom cost spreadsheet"),
     "brief-v1": ("project brief template", "project scoping document"),
@@ -21,7 +26,7 @@ def unique(pairs):
     return result
 
 
-def screen(raw, source="synthetic"):
+def latest_releases(raw, source):
     if source not in ("synthetic", "contracts-finder") or not 0 < len(raw) <= 1_048_576:
         raise ValueError("Expected one bounded release package")
     package = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
@@ -41,6 +46,14 @@ def screen(raw, source="synthetic"):
         if ocid not in latest or stamp > latest[ocid][0]:
             latest[ocid] = stamp, release
 
+    return latest
+
+
+def screen(raw, source="synthetic"):
+    return matches(latest_releases(raw, source), source)
+
+
+def matches(latest, source):
     results = []
     for ocid, (stamp, release) in sorted(latest.items()):
         tender = release.get("tender", {})
@@ -51,7 +64,7 @@ def screen(raw, source="synthetic"):
             hits = [term for term in terms if re.search(r"\b" + term + r"\b", text)]
             if not hits:
                 continue
-            kind = "product" if key == "pricing-v1" else "service"
+            kind = "product" if ("product", key) in INDEX else "service"
             offer = INDEX[kind, key]
             results.append(dict(
                 id=f"{ocid}-{key}", source=source, mode="demo" if source == "synthetic" else "unverified import",

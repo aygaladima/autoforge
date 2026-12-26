@@ -36,9 +36,9 @@ class Workflow(unittest.TestCase):
     def test_inbound_drafts(self, network):
         from growth.workflow import inbound
         result = inbound()
-        self.assertEqual(len(result["drafts"]), 3)
+        self.assertEqual(len(result["drafts"]), 9)
         self.assertTrue(all(not draft["sent"] for draft in result["drafts"]))
-        self.assertEqual(result["report"]["actions"], {"preview": 3})
+        self.assertEqual(result["report"]["actions"], {"preview": 9})
         self.assertEqual(result["report"]["paid"], 0)
         self.assertEqual({row["id"]: row["status"] for row in result["history"]},
                          {"m1": "draft"} | {"guide-" + draft["offer_id"]: "draft" for draft in result["drafts"]})

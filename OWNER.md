@@ -1,5 +1,7 @@
 # AutoForge owner guide
 
+See [commercial operations](growth/PHASE7.md) for the nine offers, acquisition controls and dashboard.
+
 **Release candidate for private use with synthetic data.** No public sales, live cards, outbound campaigns or recurring cloud tasks are enabled. No ChatGPT account is needed to run the software. The steps below use an existing computer. Stop if any step would require a purchase.
 
 See [START-HERE.md](START-HERE.md) for Windows 11, Linux and the lifecycle commands.
@@ -141,6 +143,6 @@ docker run --rm -i --pull=never --network none --read-only --cap-drop ALL \
   autoforge-worker:local python - < checks/rehearse.py
 ```
 
-Allow several minutes for document conversion. Expect synthetic to be true, sends to be zero, three guide checks, four deliveries and support_escalated to be true. Each guide must honor consent, avoid duplicates and cancel on withdrawal. Each order uses a signed synthetic payment, checks replay, starts a new worker process and attempts customer-only delivery. The support check advances the maintenance clock in the disposable database. An error or missing result blocks acceptance. Keep the real checkout closed even after a successful rehearsal.
+Allow several minutes for document conversion. Expect synthetic to be true, sends to be zero, nine guide checks, nine deliveries and support_escalated to be true. Each guide must honor consent, avoid duplicates and cancel on withdrawal. Each order uses a signed synthetic payment, checks replay, starts a new worker process and attempts customer-only delivery. The support check advances the maintenance clock in the disposable database. An error or missing result blocks acceptance. Keep the real checkout closed even after a successful rehearsal.
 
 Store the reviewed source ZIP, product originals and checksum files on separate encrypted media. Check each with `sha256sum -c FILE.sha256` in the directory containing the matching ZIP. The source and example products do not contain your live database or recovery keys. Follow RECOVERY.md for those.

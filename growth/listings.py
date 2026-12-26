@@ -3,6 +3,8 @@ from html import escape
 
 from core import SAMPLES, Store
 from growth.adapter import check, growth, sample
+from growth.positioning import PITCH, RELATED
+from production.portfolio import PRODUCTS, INDEX, ROOT
 from growth.views import form, options, page, price
 
 # ID, format, short copy and precise scope verified against the production templates.
@@ -50,6 +52,16 @@ PREVIEWS = {
 }
 
 
+SAMPLES_BY_NAME = {name: ROOT.parent / "previews" / (name + ".pdf")
+                   for rows in PREVIEWS.values() for name, _ in rows}
+for key, item in PRODUCTS.items():
+    PREVIEWS[key] = []
+    for part in item["components"] or [key]:
+        slug = key + "-" + part if part != key else key
+        PREVIEWS[key].append((slug, PRODUCTS[part]["title"]))
+        SAMPLES_BY_NAME[slug] = ROOT / part / "Preview.pdf"
+
+
 class Listings:
     def __init__(self, store=None):
         from production import make_production
@@ -68,12 +80,17 @@ class Listings:
                 self.tracker.add(kind, row)
                 self.rows[key] = kind, row.copy()
 
+        for key in PRODUCTS:
+            row = INDEX["product", key]
+            self.tracker.add("product", row)
+            self.rows[key] = "product", row.copy()
+
     def cards(self, category):
         cards = []
         for key, (kind, row) in self.rows.items():
             if category and category != kind:
                 continue
-            ext, summary, _ = COPY[key]
+            ext, summary = ("zip", PRODUCTS[key]["summary"]) if key in PRODUCTS else COPY[key][:2]
             cards.append(f"""<a class="card {kind}" href="/offers/{key}">
             <small>{kind} · .{ext}</small><h2>{escape(row['title'])} →</h2>
             <p>{summary}</p><strong>{price(row)}</strong></a>""")
@@ -90,6 +107,23 @@ class Listings:
 
     def detail(self, key, token, ordered=False):
         kind, row = self.rows[key]
+        if key in PRODUCTS:
+            title, buyer, example, scope, _ = PITCH[key]
+            samples = "".join(f'<li><a href="/samples/{slug}.pdf">{caption} (PDF)</a></li>'
+                              for slug, caption in PREVIEWS[key])
+            related = RELATED.get(key)
+            compare = ""
+            if related:
+                other = self.rows[related][1]
+                compare = f'<a href="/offers/{related}">Compare {other["title"]} · {price(other)}</a>'
+            return page(title, f"""<article><a href="/products">← Products</a>
+                <h1>{row["title"]}</h1><p class="quote">{price(row)} · ZIP · Private review only</p>
+                <p>{buyer} {PRODUCTS[key]["summary"]}</p>
+                <section class="sample"><h2>Worked example</h2><p>{example}</p><ul>{samples}</ul></section>
+                <details class="scope"><summary>What is included?</summary><p>{scope}</p>
+                <p>Each workbook comes with blank and worked XLSX files, a PDF, instructions and proposed licence.
+                Tested in LibreOffice Calc on Linux. Native Excel and mobile editing remain unverified.</p></details>
+                <p>{compare}</p>Checkout unavailable in this demo. <a href="/support">Get help</a></article>""", buyer + " " + PRODUCTS[key]["summary"])
         ext, summary, scope = COPY[key]
         name, choices = self.choices(key)
         fields = ""
@@ -104,16 +138,21 @@ class Listings:
         if ordered:
             checkout = ('<p>You already placed an order in this session. <a href="/order">View my order →</a></p>'
                         '<fieldset disabled><legend>Checkout unavailable</legend>' + checkout + '</fieldset>')
-        return page(row["title"], f"""<article itemscope itemtype="https://schema.org/{schema}">
+        search, buyer, example, studio, _ = PITCH[key]
+        return page(search, f"""<article itemscope itemtype="https://schema.org/{schema}">
         <a href="/{kind}s">← All {kind}s</a><br>
         <small>{kind} · Flat OpenDocument</small><h1 itemprop="name">{title}</h1>
-        <h2>{summary}</h2><p itemprop="description">{scope}</p>
+        <p class="quote"><strong>{price(row)}</strong> · One sample order · No charge</p>
+        <h2>{summary}</h2><p itemprop="description">{buyer} {scope}</p>
         <p>Requires a .{ext} editor such as LibreOffice {app}. Use synthetic data only.</p>
-        <section class="sample"><h2>Sample preview</h2><ul>{previews}</ul>
+        <section class="sample"><h2>Sample preview</h2><p>{example}</p><ul>{previews}</ul>
         <p>These examples use fixed sample data. Your download is an editable .{ext} file.
         PDF, Office conversions and ZIP files are excluded.</p></section>
+        <details class="scope"><summary>What can I customize?</summary><p>{studio}</p>
+        <p>This demo uses fixed examples. The private studio is for testing only.
+        <a href="/support">Get help</a> or <a href="/privacy">review data use</a>.</p></details>
         <h2>Demo checkout · {price(row)}</h2><p>One .{ext} file, one download, one order per session. No payment details or real charge. Check your selection before placing the order.</p>
-        {checkout}<p><a href="/terms">Read demo terms</a></p></article>""", summary + " " + scope)
+        {checkout}<p><a href="/terms">Read demo terms</a></p></article>""", buyer + " " + summary)
 
     def requirements(self, key, data):
         name, choices = self.choices(key)
@@ -151,3 +190,11 @@ class Listings:
             self.bindings[oid, SAMPLES["customer"]["id"], key] = fields
             self.store.production = self.make(self.bindings)
         return oid
+
+
+def preview(store, slug):
+    """Only approved sample assets for currently enabled offers."""
+    for key, samples in PREVIEWS.items():
+        if any(name == slug for name, _ in samples) and store.offered(key):
+            return SAMPLES_BY_NAME[slug].read_bytes()
+    raise PermissionError

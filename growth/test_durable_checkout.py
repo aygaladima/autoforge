@@ -164,6 +164,8 @@ class DurableCheckout(unittest.TestCase):
         self.shop.server_close()
         self.open_shop()
         stats = report(self.shop.store.db)
+        self.assertIn(dict(offer="billing-v1", source="guide", action="checkout", count=1),
+                      stats["source_events"])
         self.assertEqual(stats["checkout_to_linked_receipt"], 1)
         self.assertEqual(stats["receipts"], [dict(offer="billing-v1", source="guide", currency="USD",
                                                    minor_units=600, receipts=1, delivered=1)])

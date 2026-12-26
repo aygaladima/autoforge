@@ -10,6 +10,7 @@ from pathlib import Path
 def report(db):
     actions = Counter()
     sources = Counter()
+    funnel = Counter()
     attempts_by_channel = Counter()
     linked_by_channel = Counter()
     orders = Counter()
@@ -20,6 +21,7 @@ def report(db):
             action, key, source = parts
             actions[action, key] += count
             sources[source] += count
+            funnel[key, source, action] += count
             if action == "checkout":
                 attempts_by_channel[key, source] += count
     groups = {}
@@ -55,6 +57,8 @@ def report(db):
                 excluded_or_unverified_orders=excluded,
                 events=[dict(action=a, offer=k, count=v) for (a, k), v in sorted(actions.items())],
                 events_by_source=dict(sources),
+                source_events=[dict(offer=k, source=s, action=a, count=n)
+                               for (k, s, a), n in sorted(funnel.items())],
                 receipts=[dict(offer=k, currency=c, source=s, **counts)
                           for (k, c, s), counts in sorted(groups.items())])
 
@@ -63,3 +67,9 @@ if __name__ == "__main__":
     with closing(sqlite3.connect(Path(sys.argv[1]).resolve().as_uri()+"?mode=ro", uri=True)) as db:
         db.execute("BEGIN")
         print(json.dumps(report(db), indent=2))
+
+
+def studio_traffic(db):
+    """Aggregate private request counts. Refreshes count separately."""
+    return dict(db.execute("""SELECT detail,count(*) FROM activity
+        WHERE category='studio-request' GROUP BY detail"""))

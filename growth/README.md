@@ -1,5 +1,7 @@
 # Growth sandbox
 
+**Current guide** — [Phase 7 commercial operations](PHASE7.md) supersedes the earlier offer counts and launch procedures below.
+
 See [owner onboarding](OWNER.md) for the separate private customer site, test boundaries and source review.
 Run from the repository root with the foundation dependencies. Run `python -m unittest discover -v` before integration. Single trusted operator and synthetic fixtures only. Use [OPERATIONS.md](../OPERATIONS.md) for integrated API, shop and worker processes. The standalone CLI below is disposable. See [Phase 3 controls](CONTROLS.md) for the operator commands.
 
@@ -56,11 +58,11 @@ Use `python -m growth.journey` with Playwright and Chromium for an isolated disc
 
 ## Phase 2 workflow guide
 
-All commands above run offline in a private shell. The default storefront includes six offers, of which Guide and Review are legacy demonstrations. The four template pages now require review and confirmation. Only the reviewed choice, source and token are held in session. The confirmation accepts no amount, offer or status fields. Charges and receipts always come from Core simulation. A stale form must be reloaded. One order is permitted per browser session.
+All commands above run offline in a private shell. The default storefront includes nine commercial pages plus the legacy Guide and Review demonstrations. The four template pages now require review and confirmation. Only the reviewed choice, source and token are held in session. The confirmation accepts no amount, offer or status fields. Charges and receipts always come from Core simulation. A stale form must be reloaded. One order is permitted per browser session.
 
 ### Inbound acquisition and preferences
 
-* Run `python -m growth.workflow inbound` for three editorial previews. The only trigger is a manual invocation. One preview per fixed guide per run, no automatic retries. The local campaign briefly enters the v1 approved simulation state and returns to draft even on preview failure. Inspect stdout for history, review status and event totals. A new run is a fresh simulation. No contacts, publication, schedules, visits or receipts are created by this command. The separate demo command includes a synthetic purchase.
+* Run `python -m growth.workflow inbound` for nine editorial previews. The only trigger is a manual invocation. One preview per fixed guide per run, no automatic retries. The local campaign briefly enters the v1 approved simulation state and returns to draft even on preview failure. Inspect stdout for history, review status and event totals. A new run is a fresh simulation. No contacts, publication, schedules, visits or receipts are created by this command. The separate demo command includes a synthetic purchase.
 * In the private storefront, open Guides and follow a worked example to a related offer. The sitemap lists the combined demo pages, including the original fixtures. It deliberately excludes checkout, orders and preferences. Never submit this loopback sitemap to a search engine. All pages remain noindex.
 * Preferences starts off. Explicit consent reveals a worked pricing recommendation on that page only. Repeated choices do not duplicate the timestamped purpose record. Withdrawal hides the tip immediately. Nothing in this flow authorizes email, tracking outside this session or outreach. Close the server to erase preferences. Stop the manual commands with Ctrl+C.
 * The shutdown report separates receipt counts by source, payment attempts without a receipt and paid order states. A delivered file, an order awaiting recovery and a ready file each count at most once as a receipt. Counts reflect a point-in-time Core dashboard. No metrics represent real customers. Review urgent security and sensitive tickets first. Order status is displayed on demand, with no external notifications.

@@ -183,7 +183,26 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                         data = self.payload()
                         return self.reply(201, {"ticket": operations.ticket(store,actor,data["id"],data["topic"])})
                     if route == ("GET","/catalogue"):
-                        return self.reply(200, operations.catalogue(store,modes))
+                        def record(detail):
+                            with store.db:
+                                store.db.execute("INSERT INTO activity(id,category,detail) VALUES(?, 'studio-request', ?)",
+                                                 (uid(), detail))
+                        if "X-Preview" in self.headers:
+                            from growth.listings import preview
+                            slug = self.headers["X-Preview"]
+                            data = preview(store, slug)
+                            record(slug)
+                            self.send_response(200)
+                            self.send_header("Content-Type", "application/pdf")
+                            self.send_header("Content-Disposition", "attachment")
+                            self.send_header("Content-Length", str(len(data)))
+                            self.send_header("X-Content-Type-Options", "nosniff")
+                            self.send_header("Cache-Control", "no-store")
+                            self.end_headers()
+                            return self.wfile.write(data)
+                        offers = operations.catalogue(store,modes)
+                        record("catalogue")
+                        return self.reply(200, offers)
                     if route == ("GET","/my-orders"):
                         rows = store.db.execute("""SELECT o.id,o.offer_id,o.status,o.amount,o.currency,
                             c.state AS checkout,coalesce(a.ext,f.format) AS format FROM orders o

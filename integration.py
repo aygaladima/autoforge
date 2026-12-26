@@ -78,6 +78,8 @@ def reports(store):
             o.amount AS expected, p.amount AS verified, o.status FROM orders o LEFT JOIN payments p
             ON o.id=p.order_id LEFT JOIN providers v ON o.id=v.oid ORDER BY o.rowid DESC LIMIT 100"""),
         "Campaigns": store.campaigns,
+        "Private studio traffic": rows("""SELECT detail AS catalogue_or_sample, count(*) AS requests
+            FROM activity WHERE category='studio-request' GROUP BY detail ORDER BY requests DESC"""),
         "Marketing": rows("""SELECT detail, count(*) AS events FROM activity WHERE category='growth'
             GROUP BY detail ORDER BY events DESC"""),
         "Enquiries": rows("SELECT * FROM activity WHERE category='support' ORDER BY rowid DESC LIMIT 100"),

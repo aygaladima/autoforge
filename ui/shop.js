@@ -151,6 +151,29 @@ by('login').onsubmit=e=>{
       button.disabled=catalogue.paused
       card.append(tag('small',o.kind),tag('h3',o.title),tag('p',money(o.prices.USD,'USD')),button)
       if(o.summary)card.insertBefore(tag('p',o.summary),button)
+      card.id='offer-'+o.id
+      card.insertBefore(tag('p',o.buyer),button)
+      card.insertBefore(tag('small',o.formats.join(' / ').toUpperCase()+' · one download'),button)
+      const demo=tag('details','')
+      demo.append(tag('summary','Worked example and limits'),tag('p',o.example),tag('p',o.scope))
+      if(o.summary)demo.append(tag('p','Unzip for blank and worked XLSX files, static PDF, instructions and proposed licence. Tested in LibreOffice Calc on Linux.'))
+      for(const [slug,label] of o.previews){
+        demo.append(action('Sample PDF · '+label,async()=>{
+          const response=await api('/catalogue',undefined,{'X-Preview':slug},true)
+          const link=tag('a','Save sample')
+          link.href=URL.createObjectURL(await response.blob())
+          link.download='sample-'+slug+'.pdf'
+          link.click()
+          setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+        }))
+      }
+      const bundle=catalogue.offers.find(x=>x.id===o.compare)
+      if(bundle){
+        const link=tag('a','Compare '+bundle.title+' · '+money(bundle.prices.USD,'USD'))
+        link.href='#offer-'+bundle.id
+        demo.append(link,tag('p',bundle.summary))
+      }
+      card.insertBefore(demo,button)
       by('catalogue').append(card)
     }
     if(catalogue.paused)by('notice').textContent='Ordering is paused.'

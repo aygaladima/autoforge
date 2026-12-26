@@ -84,7 +84,7 @@ class PaystackUSD:
 
     @staticmethod
     def prepare(order, email):
-        from production import INDEX
+        from production.portfolio import INDEX
         offer = INDEX.get((order["kind"],order["offer_id"]))
         if (not offer or order["status"] != "pending" or order["currency"] != "USD"
                 or type(order["amount"]) is not int or order["amount"] != offer["amount"]

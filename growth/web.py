@@ -13,7 +13,7 @@ from growth.consent import Preferences
 from growth.discovery import GUIDES, catalogue, learn
 from growth.support import REQUIREMENTS, enquire
 from growth.views import page, render, service_confirmation
-from growth.listings import COPY, PREVIEWS, Listings
+from growth.listings import COPY, PREVIEWS, Listings, SAMPLES_BY_NAME
 from growth.outreach import referral_enabled
 from growth.tools import margin_form, margin_result
 
@@ -141,7 +141,7 @@ class Handler(BaseHTTPRequestHandler):
                 name = self.path.removeprefix("/samples/")
                 if name not in {key + ".pdf" for rows in PREVIEWS.values() for key, _ in rows}:
                     raise LookupError
-                sample = Path(production.__file__).parent / "previews" / name
+                sample = SAMPLES_BY_NAME[name[:-4]]
                 if not sample.is_file():
                     raise LookupError
                 payload = sample.read_bytes()
@@ -205,7 +205,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(303, location="/preferences")
         if shop.listings and self.path.startswith("/offers/"):
             key = self.path.removeprefix("/offers/")
-            if key not in shop.listings.rows or session["order"]:
+            if key not in COPY or session["order"]:
                 raise ValueError
             body = shop.listings.review(key, data, session["token"])
             session["selection"] = (key, data, session["sources"].get(key, "direct"), session["token"])

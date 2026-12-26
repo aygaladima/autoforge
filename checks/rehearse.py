@@ -14,6 +14,7 @@ import time
 import access
 import artifacts
 from growth.outreach import run
+from growth.desk import USD
 from growth.workflow import inbound
 from integration import application
 import operations
@@ -84,7 +85,7 @@ def checkout(store, buyer, order, number):
 def exercise(folder):
     path = Path(folder)/"private.db"
     store = application(path)
-    prices = {"pricing-v1":700, "planner-v1":1200, "brief-v1":900, "billing-v1":600}
+    prices = USD
     result = dict(synthetic=True, sends=0, guide_checks=audience(prices), deliveries={})
     with closing(store.db) as db:
         readiness.bind_profile(db, True)
@@ -93,7 +94,10 @@ def exercise(folder):
         actor = access.identify(db, "Bearer "+access.login(db,"buyer",pwd,customer_only=True))
         buyer = actor["id"]
         other = access.enroll(db, "other", "customer", secrets.token_urlsafe(24))
-        for i, (offer, fmt) in enumerate(zip(prices, ("xlsx","zip","docx","pdf"), strict=True), 1):
+        formats = {"pricing-v1":"xlsx", "planner-v1":"zip", "brief-v1":"docx", "billing-v1":"pdf"}
+        for i, offer in enumerate(prices, 1):
+            fmt = formats.get(offer, "zip")
+            access.control(db, dict(id="test",role="owner"), "offer."+offer, True)
             access.control(db, dict(id="test",role="owner"), "auto."+offer, True)
             order = store.create({"id":buyer}, "service" if offer in EXAMPLES else "product",
                                  offer, EXAMPLES.get(offer), output=fmt)

@@ -1,4 +1,4 @@
-# Release inventory · 24 December 2026
+# Release inventory · 26 December 2026
 
 The [Phase 7 supplement](PORTFOLIO.md) adds three workbook products and two bundles to the four original offers below.
 
@@ -15,7 +15,7 @@ The [Phase 7 supplement](PORTFOLIO.md) adds three workbook products and two bund
 
 The private customer review set contains pricing-v1.zip, planner-v1.zip, brief-v1.zip, quotation.zip and invoice.zip. All five use synthetic DEMO orders. See [backup and licensing evidence](BACKUPS.md) for provenance, verification and recovery. Keep these archives outside the public checkout. The worker generates each authorized order independently.
 
-**Storefront discrepancy on f43f65c.** The invoice selection inherits Q-017 from the quotation example. The invoice preview uses I-017. The pending Growth revision 3d3b36b corrects the selection before confirmation. Retain that change and recheck the integrated shop before release. Do not rewrite existing authorized orders.
+**Resolved example mismatch.** The Growth sample uses Q-017 for a quotation and I-017 for an invoice. Preserve the customer’s authorized reference on every real order. See [buyer instructions and proposed terms](CUSTOMER-CARE.md).
 
 ## Compatibility record
 

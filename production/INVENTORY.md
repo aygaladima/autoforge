@@ -1,5 +1,7 @@
 # Release inventory · 24 December 2026
 
+The [Phase 7 supplement](PORTFOLIO.md) adds three workbook products and two bundles to the four original offers below.
+
 **Status — private review only.** All four offers use the existing version 1.0 originals. Prices are proposals in USD, independent of the currency label or billing amount inside a document. No rights or launch approval is implied by a successful test. Quotation and invoice are two variants of one offer.
 
 |ID and version|Proposed price|Default file|Verified review bundle|Evidence and limitations|Distribution and approval|

@@ -86,8 +86,8 @@ class Store:
                                     (job, oid, customer, ext, artifacts.validate(ext, data), len(data), int(time.time())))
 
     def offered(self, key):
-        return not self.db.execute("SELECT 1 FROM controls WHERE name=? AND value='0'",
-                                   ("offer."+key,)).fetchone()
+        from production.portfolio import enabled
+        return enabled(self.db, key)
 
     def paused(self):
         return bool(self.db.execute("SELECT 1 FROM controls WHERE name='paused' AND value='1'").fetchone())
@@ -102,7 +102,13 @@ class Store:
 
     def create(self, customer, kind="product", offer_id="p1", fields=None, *, output=None, currency='USD', expected=None, request_key=None):
         SCHEMAS["customer"].validate(customer)
+        from production.portfolio import PRODUCTS
         offer = self.offers[kind, offer_id]
+        if offer_id in PRODUCTS:
+            if (not self.integrated or kind != "product" or fields is not None
+                    or currency != "USD" or output not in (None, "zip")):
+                raise ValueError("Expected a USD workbook ZIP without requirements")
+            output = "zip"
         order = dict(id=uid(), customer_id=customer["id"], kind=kind,
                      offer_id=offer["id"], amount=offer["amount"],
                      currency=offer["currency"], status="pending")
@@ -145,7 +151,7 @@ class Store:
                         (order["id"], order["customer_id"], offer_id, job, REV, raw,
                          seal(order, job, raw), int(time.time())))
             if output:
-                from production import INDEX
+                from production.portfolio import INDEX
                 office = "xlsx" if legacy_format(offer_id) == "fods" else "docx"
                 if not self.integrated or (kind, offer_id) not in INDEX or output not in ("zip", "pdf", office):
                     raise ValueError("Unsupported format")

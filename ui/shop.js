@@ -48,7 +48,10 @@ function field(parent,name,title,spec={}){
 function configure(o){
   const form=by('details')
   form.hidden=false
-  form.replaceChildren(tag('h2',o.title),tag('p','Use letters, numbers and simple punctuation. Document currency does not change the checkout price.'))
+  const instructions=o.summary
+    ? o.summary+' Each workbook includes blank and worked XLSX files, a PDF example, instructions and proposed terms. Tested in LibreOffice Calc on Linux.'
+    : 'Use letters, numbers and simple punctuation. Document currency does not change the checkout price.'
+  form.replaceChildren(tag('h2',o.title),tag('p',instructions))
   const price=field(form,'price','Checkout total',{enum:Object.keys(o.prices)})
   for(const opt of price.options)opt.text=money(o.prices[opt.value],opt.value)
   const format=field(form,'format','File format',{enum:o.formats})
@@ -147,6 +150,7 @@ by('login').onsubmit=e=>{
       const button=action('Choose',()=>configure(o))
       button.disabled=catalogue.paused
       card.append(tag('small',o.kind),tag('h3',o.title),tag('p',money(o.prices.USD,'USD')),button)
+      if(o.summary)card.insertBefore(tag('p',o.summary),button)
       by('catalogue').append(card)
     }
     if(catalogue.paused)by('notice').textContent='Ordering is paused.'

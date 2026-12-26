@@ -20,7 +20,14 @@ if REV == "3b034a5169c7645d9e6302ce13d17298524b836b1393ad6622df0b4cc94b49b1":
 
 def application(path):
     from core import Store
-    store = Store(path, combined_growth, make_production({}))
+    from production.portfolio import INDEX, PRODUCTS
+
+    def catalogue(samples):
+        records = combined_growth(samples)
+        records["product"].extend(INDEX["product", key].copy() for key in PRODUCTS)
+        return records
+
+    store = Store(path, catalogue, make_production({}))
     store.integrated = True
     return store
 

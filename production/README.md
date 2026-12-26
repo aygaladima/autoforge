@@ -1,5 +1,7 @@
 # Production handoff for sandbox v1
 
+See the [integrated workbook catalogue](PORTFOLIO.md) for the five additional owner-gated products and the Agent 3 API. This page covers the four original offers.
+
 All four offers are original prototypes awaiting template, licence, price and launch approval. No sales or outbound actions. Agent 3 can read catalog.json for the four exact v1 records in USD cents. Keep p1 and s1 as fixtures only. The demo shop delivers one Flat OpenDocument. The integrated order API can instead select one converted file or a ZIP. See the [inventory](INVENTORY.md). Sample previews use order DEMO. Never serve a preview in place of a personalized download.
 
 |ID and category|Proposed price|Version 1.0 scope and preview|

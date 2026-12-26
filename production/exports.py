@@ -172,6 +172,9 @@ def check_pdf(path, source):
 
 def package(job, order, bindings):
     """Return one ZIP for a trusted paid order. Call only in an isolated export process."""
+    from . import portfolio
+    if order["offer_id"] in portfolio.PRODUCTS:
+        return portfolio.package(job, order, bindings)
     _, data = make_production(bindings)(job, order)
     key = order["kind"], order["offer_id"]
     require(key in INDEX, "No commercial export for legacy fixtures")

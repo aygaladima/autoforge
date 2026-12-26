@@ -1,4 +1,4 @@
-**Phase 6 installation** — [Start here for Windows 11 and Linux](START-HERE.md). Use the private profile only. The developer sandbox examples below are separate.
+**v1.0.0-RC1 installation** — [Start here for Windows 11 and Linux](START-HERE.md). Use the private profile only. The developer sandbox examples below are separate.
 
 # AutoForge
 

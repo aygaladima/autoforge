@@ -1,0 +1,10 @@
+services:
+  api:
+    image: autoforge-sandbox:1.0.0-rc1
+    pull_policy: never
+  worker:
+    image: autoforge-worker:1.0.0-rc1
+    pull_policy: never
+  edge:
+    image: autoforge-edge:1.0.0-rc1
+    pull_policy: never

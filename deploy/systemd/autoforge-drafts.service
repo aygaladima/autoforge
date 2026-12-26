@@ -1,0 +1,9 @@
+[Unit]
+Description=Prepare authorized AutoForge local drafts without network
+ConditionPathExists=%h/autoforge-review/register.sqlite
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=docker run --rm --pull=never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,nosuid,nodev,noexec,size=32m --mount type=bind,src=%h/autoforge-review,dst=/register -e GROWTH_REGISTER=/register/register.sqlite autoforge-sandbox:1.0.0-rc1 python -m growth.desk campaigns
+TimeoutStartSec=180

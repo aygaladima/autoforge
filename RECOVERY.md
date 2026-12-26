@@ -1,5 +1,7 @@
 # Backup, recovery and rollback
 
+**RC1 offline installations** — follow [OFFLINE.md](OFFLINE.md) for image import and restore. Set AUTOFORGE_OFFLINE=1 in each shell and insert `-f deploy/offline.yaml` after `-f compose.private.yaml` in direct Compose commands. Skip the source rebuild when using the verified images.
+
 These instructions use the private Compose project. Use an approved maintenance window. Practice on synthetic data first. The operator needs the exact matching source, image pair, certificates, MFA key, backup key, configuration and reviewed USD catalogue. Keep the NGN overrides disabled. Secure them independently. The encrypted archive contains SQLite data only.
 
 ## Before changing a release

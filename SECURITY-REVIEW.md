@@ -1,4 +1,13 @@
-# Phase 5 security review
+# Security review · RC1
+
+Private rehearsal only. The application review and static analysis were performed during development. Independent third-party review, host hardening and image OS advisory assessment remain open.
+
+- Synthetic payment fixtures cover signed events, independent verification, domain and order checks, duplicate delivery prevention and reconciliation. The live credential source remains closed. Test the provider separately after authorization. Confirm real event shapes, settlement amounts and refund or dispute decisions with the merchant before accepting money.
+- The private Compose rehearsal checked TLS, staff client certificates, MFA, ownership, intake pause, grant replay and logout. The offline recovery drill checked a retained workbook, disabled identity and revoked grant. These results do not establish the safety of a public endpoint.
+- The locked Python dependency audit reported no known vulnerabilities in its advisory snapshot. Bandit reported zero high, 19 medium and 189 low findings. Medium items cover XML parsing in render and verification code (10), URL handling (3), temporary paths (3) and formatted SQL (3). Review the included report before launch. Keep template input trusted, restrict diagnostic URLs to authorized targets, isolate temporary files and allow only fixed SQL identifiers. Recheck these assumptions after changes.
+- Keep the owner archive private. Anyone controlling Docker can access mounted data. Protect the host, backup keys and MFA material separately. Repeat dependency, secret and container scans against current advisories and verify restore on a separate encrypted host before commercial use.
+
+## Historical Phase 5 review
 
 **Disposition — controlled private rehearsal only.** This review covers the application, first-party scripts, edge and container configuration, dependency inventory and recovery procedures. It combines source review, automated analysis and functional checks using synthetic inputs. No public host, provider account, external infrastructure or owner secrets were inspected. This is not an independent penetration test or security certification.
 

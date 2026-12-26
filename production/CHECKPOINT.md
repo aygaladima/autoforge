@@ -88,3 +88,9 @@ Branch phase7-portfolio from merged main 258d06f. See [PORTFOLIO.md](PORTFOLIO.m
 Local discovery ran 130 tests with five conditional skips and all 14 listing tests passed. The isolated Linux worker also exercised all original catalogue formats. All five new products passed synthetic authenticated order, restart, download, replay denial, cross-account denial, recovery and interrupted-claim retry tests. Rebuilt spreadsheets matched formulas and saved values in all six masters. Individual and combined ZIPs match Phase 6 hashes.
 
 Pending Agent 1 review of Core integration and Agent 3 review of listing scope. Owner approval, terms and distribution rights remain pending. No offer approvals were applied outside temporary tests. Native Office untested. Leave public deployment, live payments, provider tests and publication off. Agent 1 owns final packaging.
+
+## Phase 8 · 2026-12-26 Africa/Lagos
+
+PR #20 from 1278ddc. All nine versioned USD offers preserved. PR #19 owns the ARM build and deployment. CI uses its pinned Docker inputs until integration. See [native measurements and recovery](ARM64.md) and [customer care](CUSTOMER-CARE.md). On 72c593b, native ARM64 passed 30 synthetic deliveries and recoveries, 25 distinct choices, both billing variants, all six master rebuilds and three edit scenarios. The five fixed packages retain the Phase 6 digests. Variable service files are never cached.
+
+Agent 1 should run the native check after integration on the intended host. Agent 3 can generate the private sample set with python -m production.samples and a fresh destination. The sample page passed offline Chromium content tests at 360 and 1280 pixels. Eight distinct reviewed PDFs cover all nine offers. No historical TemplateForge inputs were available. Rights, customer terms, hosting, commercial activation, provider testing and public sample distribution remain on hold. No external dispatch or competing release package.

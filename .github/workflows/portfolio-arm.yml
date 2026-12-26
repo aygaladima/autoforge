@@ -1,0 +1,77 @@
+name: ARM64 portfolio
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/portfolio-arm.yml"
+      - "Dockerfile*"
+      - "requirements-linux-arm64.lock"
+      - "conversion.py"
+      - "checks/portfolio.py"
+      - "production/**"
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Use Agent 1's exact ARM build inputs in CI until #19 reaches main.
+      - uses: actions/checkout@v4
+        if: hashFiles('requirements-linux-arm64.lock') == ''
+        with:
+          persist-credentials: false
+          ref: 0eff44c460c23b6df73f66b1dc5161d0c9fb2a4e
+          path: a1-build
+          sparse-checkout: |
+            Dockerfile
+            .dockerignore
+            requirements-linux-arm64.lock
+          sparse-checkout-cone-mode: false
+      - name: Build native images from the application Dockerfiles
+        shell: bash
+        run: |
+          test "$(uname -m)" = aarch64
+          if [[ ! -f requirements-linux-arm64.lock ]]; then
+            cp a1-build/{Dockerfile,.dockerignore,requirements-linux-arm64.lock} .
+          fi
+          for role in api worker; do
+            file=Dockerfile
+            tag=autoforge-sandbox:local
+            if [[ "$role" == worker ]]; then
+              file=Dockerfile.worker
+              tag=autoforge-worker:local
+            fi
+            if ! docker build --progress=plain -t "$tag" -f "$file" . 2>&1 | tee "$RUNNER_TEMP/build"; then
+              grep -E 'ERROR:|^#[0-9]+ [0-9.]+ (E:|FAIL:|ERROR:)' "$RUNNER_TEMP/build" | tail -5 | sed 's/^/::error::/'
+              exit 1
+            fi
+          done
+      - name: Qualify all formats and recover synthetic orders without network
+        shell: bash
+        run: |
+          docker run --rm --network none --pull never --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --pids-limit 128 --cpus 1.1 --memory 3g \
+            --memory-swap 3g --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
+            -e HOME=/tmp -v "$PWD/checks:/app/checks:ro" autoforge-worker:local \
+            python -m checks.portfolio --arm64 2>&1 | tee "$RUNNER_TEMP/qualification" || {
+              tail -6 "$RUNNER_TEMP/qualification" | sed 's/^/::error::/'
+              exit 1
+            }
+          echo "::notice::$(tail -1 "$RUNNER_TEMP/qualification")"
+      - name: Rebuild and edit all six workbook masters
+        shell: bash
+        run: |
+          tools=production/workbooks/tools
+          python3 -m venv "$RUNNER_TEMP/author"
+          source "$RUNNER_TEMP/author/bin/activate"
+          python -m pip install --only-binary=:all: --require-hashes -r "$tools/authoring-arm64.lock"
+          python "$tools/build.py" "$RUNNER_TEMP/raw"
+          bash "$tools/convert.sh" "$RUNNER_TEMP/raw" "$RUNNER_TEMP/calc"
+          python "$tools/check.py" "$RUNNER_TEMP/calc" 2>&1 | tee "$RUNNER_TEMP/edit-check" || {
+            tail -6 "$RUNNER_TEMP/edit-check" | sed 's/^/::error::/'
+            exit 1
+          }

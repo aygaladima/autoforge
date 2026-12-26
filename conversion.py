@@ -50,10 +50,25 @@ def child():
     sys.stdout.buffer.write(package(job, order, bindings))
 
 
+# Only pinned, identical-for-all-buyers ZIP bytes. Never retain orders or service data.
+_workbooks = {}
+
+
 def run(job, order, fields, fmt, renew, timeout=300):
     import artifacts
     if not 1 <= timeout <= 360:
         raise ValueError("Invalid export timeout")
+    from production import portfolio
+    sku = order["offer_id"]
+    if sku in portfolio.PRODUCTS:
+        if fields is not None or fmt != "zip":
+            raise ValueError("Unexpected workbook selection")
+        portfolio.validate_order(job, order, {})
+        if sku in _workbooks:
+            data = _workbooks[sku]
+            portfolio.verify(sku, data)
+            renew()
+            return data
     with tempfile.TemporaryDirectory() as folder:
         env = dict(PATH=os.environ["PATH"], HOME=folder, TMPDIR=folder,
                    LC_ALL="C.UTF-8", MALLOC_ARENA_MAX="2", SAL_MAX_CONCURRENCY="2", PYTHONDONTWRITEBYTECODE="1")
@@ -90,12 +105,11 @@ def run(job, order, fields, fmt, renew, timeout=300):
                     pass
                 proc.wait()
     artifacts.validate("zip", data)
-    from production import portfolio, make_production
-    if order["offer_id"] in portfolio.PRODUCTS:
-        if fields is not None or fmt != "zip":
-            raise ValueError("Unexpected workbook selection")
-        portfolio.verify(order["offer_id"], data)
+    if sku in portfolio.PRODUCTS:
+        portfolio.verify(sku, data)
+        _workbooks[sku] = data
         return data
+    from production import make_production
     bindings = {(order["id"], order["customer_id"], order["offer_id"]): fields} if fields else {}
     _, original = make_production(bindings)(job,order)
     with ZipFile(io.BytesIO(data)) as z:

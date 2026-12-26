@@ -38,7 +38,7 @@ def verify(key, data):
         raise ValueError("Workbook package differs from approved version")
 
 
-def package(job, order, bindings):
+def validate_order(job, order, bindings):
     from core import SCHEMAS
     SCHEMAS["order"].validate(order)
     SCHEMAS["production_job"].validate(job)
@@ -48,6 +48,11 @@ def package(job, order, bindings):
             or order["currency"] != "USD" or type(order["amount"]) is not int
             or order["amount"] != PRODUCTS[key]["amount"]):
         raise ValueError("Invalid workbook order")
+    return key
+
+
+def package(job, order, bindings):
+    key = validate_order(job, order, bindings)
     buf = BytesIO()
     with ZipFile(buf, "w") as archive:
         for name, content in entries(key):

@@ -18,6 +18,30 @@ class Portfolio(TestCase):
         job = dict(SAMPLES["production_job"], order_id=order["id"], attempts=1, status="running")
         return package(job, dict(order, **changes), {})
 
+    def test_warm_workbook_checks_each_order(self):
+        import conversion
+        from unittest.mock import Mock
+        key = "cash13-v1"
+        order = dict(SAMPLES["order"], offer_id=key, amount=1200, kind="product", status="paid")
+        job = dict(SAMPLES["production_job"], order_id=order["id"], attempts=1, status="running")
+        renew = Mock()
+        data = self.build(key)
+        with patch.dict(conversion._workbooks, {key: data}, clear=True), patch(
+                "conversion.subprocess.Popen", side_effect=AssertionError("Unexpected conversion")):
+            self.assertEqual(conversion.run(job, order, None, "zip", renew), data)
+            renew.assert_called_once_with()
+            for changes in (dict(amount=700), dict(status="pending"), dict(id="another"),
+                            dict(kind="service"), dict(currency="NGN")):
+                with self.assertRaises(ValueError):
+                    conversion.run(job, dict(order, **changes), None, "zip", renew)
+            for fields, fmt in (({}, "zip"), (None, "xlsx")):
+                with self.assertRaises(ValueError):
+                    conversion.run(job, order, fields, fmt, renew)
+            conversion._workbooks[key] = self.build("followup-v1")
+            with self.assertRaises(ValueError):
+                conversion.run(job, order, None, "zip", renew)
+            renew.assert_called_once_with()
+
     def test_version_one(self):
         # Existing sealed v1 service orders must survive the catalogue addition.
         self.assertEqual(REV, "3006e47edf67da3be0423fd3acc2d988101023627831007390acf475ff59d9bd")

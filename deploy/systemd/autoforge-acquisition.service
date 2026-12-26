@@ -1,0 +1,14 @@
+[Unit]
+Description=AutoForge private acquisition pass
+ConditionPathExists=%h/autoforge-review/register.sqlite
+[Service]
+Type=oneshot
+WorkingDirectory=%h/autoforge
+Environment=GROWTH_REGISTER=%h/autoforge-review/register.sqlite
+EnvironmentFile=-%h/.config/autoforge/acquisition.env
+ExecStart=%h/autoforge/.venv/bin/python -m growth.operator tick
+ExecStart=%h/autoforge/.venv/bin/python -m growth.operator health
+UMask=0077
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_UNIX
+TimeoutStartSec=240

@@ -30,12 +30,15 @@ def check():
                 scope="local rehearsal process", provider_enabled=False, spending_limit_cents=0)
 
 
-def campaign_pass(db, now=None):
+def campaign_pass(db, now=None, *, editorial=False):
     """Prepare due editorial and opt-in drafts. No transport. Recheck each decision."""
     check()
     counts = Counter()
 
     def prepare(db, key):
+        if editorial:
+            from growth.channels import enqueue
+            enqueue(db, key, int(now.timestamp()))
         people = db.execute("""SELECT person FROM consent WHERE state='confirmed' AND purpose=?
             AND NOT EXISTS (SELECT 1 FROM drafts WHERE drafts.person=consent.person AND campaign=?)
             ORDER BY person""", (PURPOSE, key)).fetchall()
@@ -115,7 +118,15 @@ def main():
             path = Path(os.environ[name]).resolve(strict=True)
             uri = path.as_uri() + ("?mode=rw" if marketing else "?mode=ro")
             with closing(sqlite3.connect(uri, uri=True)) as db:
-                if marketing:
+                if marketing and db.execute("SELECT 1 FROM sqlite_master WHERE name='pulse'").fetchone():
+                    # RC1 and A1 invoke this entry point without network or provider secrets.
+                    from growth.engine import health, serve
+                    serve(path, once=True, offline=True)
+                    status = health(db, int(time.time()))
+                    waiting = db.execute("SELECT count(*) FROM sources WHERE active=1 AND kind!='fixture'").fetchone()[0]
+                    result = dict(mode="offline", sent=False, published=False, health=status,
+                                  network_sources_skipped=waiting, attention=bool(waiting or not status["ok"]))
+                elif marketing:
                     result = campaign_pass(db)
                 else:
                     db.execute("BEGIN")

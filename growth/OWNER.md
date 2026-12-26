@@ -1,5 +1,7 @@
 # Owner onboarding for the private customer studio
 
+See [independent acquisition operations](PHASE8.md) for the scheduler, pre-launch pages, approval queue, dashboard and recovery.
+
 For acquisition setup, weekly controls, channel instructions and 30-day measurement, start with [Phase 7](PHASE7.md).
 ## Owner configuration of 25 December 2026
 

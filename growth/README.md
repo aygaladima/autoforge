@@ -1,5 +1,7 @@
 # Growth sandbox
 
+See [independent acquisition operations](PHASE8.md) for the scheduler, pre-launch pages, approval queue, dashboard and recovery.
+
 **Current guide** — [Phase 7 commercial operations](PHASE7.md) supersedes the earlier offer counts and launch procedures below.
 
 See [owner onboarding](OWNER.md) for the separate private customer site, test boundaries and source review.

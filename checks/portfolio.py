@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import platform
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -73,7 +74,7 @@ def exercise(path):
                 check(data == render(oid, sku, fields or {}), "Wrong delivery")
             metrics.append([sku, fmt, ms, len(data)])
         check(not worker.tick(), "Unexpected duplicate work")
-    # A new process can recover stored files without regenerating them.
+    # A reopened ledger can recover stored files without regenerating them.
     recovered = application(path)
     with closing(recovered.db) as db:
         for row in pending:
@@ -93,7 +94,7 @@ def limits():
     def read(name):
         return (root/name).read_text().strip()
     return dict(cpu=read("cpu.max"), memory=read("memory.max"), processes=read("pids.max"),
-                peak=read("memory.peak"), tmp_bytes=__import__("shutil").disk_usage("/tmp").total)
+                peak=read("memory.peak"), tmp_bytes=shutil.disk_usage("/tmp").total)
 
 
 if __name__ == "__main__":
@@ -102,9 +103,9 @@ if __name__ == "__main__":
         if "--arm64" in sys.argv:
             check(platform.machine() == "aarch64", "Native ARM64 required")
             quota, period = info["cpu"].split()
-            check(int(quota) == 2*int(period) and info["memory"] == str(2**31)
+            check(10*int(quota) == 11*int(period) and info["memory"] == str(3*2**30)
                   and info["processes"] == "128" and info["tmp_bytes"] == 256*2**20,
-                  "Expected enforced Compose worker limits")
+                  "Expected enforced A1 worker limits")
         print(platform.machine(), info, flush=True)
         result = exercise(Path(tmp)/"qualification.db")
         result.update(arch=platform.machine(), limits=limits(),

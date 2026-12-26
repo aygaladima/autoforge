@@ -62,3 +62,16 @@ jobs:
               exit 1
             }
           echo "::notice::$(tail -1 "$RUNNER_TEMP/qualification")"
+      - name: Rebuild and edit all six workbook masters
+        shell: bash
+        run: |
+          tools=production/workbooks/tools
+          python3 -m venv "$RUNNER_TEMP/author"
+          source "$RUNNER_TEMP/author/bin/activate"
+          python -m pip install --only-binary=:all: --require-hashes -r "$tools/authoring-arm64.lock"
+          python "$tools/build.py" "$RUNNER_TEMP/raw"
+          bash "$tools/convert.sh" "$RUNNER_TEMP/raw" "$RUNNER_TEMP/calc"
+          python "$tools/check.py" "$RUNNER_TEMP/calc" 2>&1 | tee "$RUNNER_TEMP/edit-check" || {
+            tail -6 "$RUNNER_TEMP/edit-check" | sed 's/^/::error::/'
+            exit 1
+          }

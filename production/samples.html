@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>AutoForge · Two checks before you restock</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f2;color:#16334a;font:16px/1.5 system-ui,sans-serif}
+main,header>div{max-width:1080px;padding:32px 5%;margin:auto}header{background:#102f43;color:white;border-top:6px solid #46ceac}
+h1{font-size:clamp(32px,5vw,56px);line-height:1.05;letter-spacing:-.04em;margin:14px 0}h2,h3{line-height:1.2;margin:12px 0}
+small{display:block;font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:#006455}header small{color:#83e7d2}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;margin-bottom:32px}
+article{background:white;border:1px solid #d2e0df;padding:22px;border-radius:14px;break-inside:avoid}
+label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:9px 0}
+input{width:43%;padding:8px;border:1px solid #729596;border-radius:5px;text-align:right;font:inherit;background:#f3f9ff}
+output{display:block;background:#def6ed;color:#004e42;font-weight:650;font-variant-numeric:tabular-nums;padding:14px;margin-top:16px;border-radius:6px}
+output[data-error]{color:#83271a;background:#fff0e0}button{background:#14425b;color:white;padding:10px 14px;border:0;border-radius:6px;font:inherit;cursor:pointer}
+a{display:block;color:#006455;font-weight:600;margin-top:8px;text-underline-offset:4px}footer{font-size:.92em}
+@media print{body{font-size:10pt}header{background:white;color:#102f43}button{display:none}section{grid-template-columns:1fr 1fr}main,header>div{padding:0}}
+</style>
+<header><div><small>AutoForge &nbsp; / &nbsp; Private sample · Review only</small>
+<h1>Can you afford to restock?</h1>
+<p>Try two free checks with example figures. The calculations run locally in USD. No sign-up or purchase is required. Use fictional figures and reset before closing.</p>
+<button id="reset" type="button">Restore example</button></div></header>
+<main><noscript>Enable JavaScript for the two calculations. The PDF examples below work independently.</noscript>
+<section>
+<article><small>01 &nbsp; / &nbsp; Inventory</small><h2>Check one item</h2>
+<p>Count confirmed deliveries once. Buy up to the target only when available units are at or below the trigger.</p>
+<label>On hand<input id="stock" value="8" inputmode="numeric"></label>
+<label>Incoming units<input id="incoming" value="4" inputmode="numeric"></label>
+<label>Reorder trigger<input id="trigger" value="15" inputmode="numeric"></label>
+<label>Target units<input id="target" value="40" inputmode="numeric"></label>
+<label>Unit cost (USD)<input id="cost" value="2.50" inputmode="decimal"></label>
+<output id="buy" aria-live="polite"></output>
+<p>Try changing incoming units from 4 to 8. Confirm pack sizes, freight, tax and delivery dates separately.</p></article>
+<article><small>02 &nbsp; / &nbsp; Cash reserve</small><h2>Stress-test a late receipt</h2>
+<p>Assume the suggested purchase is paid this week. Compare the closing balance if one customer pays a week late.</p>
+<label>Opening cash<input id="opening" value="700" inputmode="decimal"></label>
+<label>Expected receipt<input id="receipt" value="350" inputmode="decimal"></label>
+<label>Other payments<input id="payments" value="250" inputmode="decimal"></label>
+<label>Minimum reserve<input id="reserve" value="500" inputmode="decimal"></label>
+<output id="cash" aria-live="polite"></output>
+<p>Other payments exclude this reorder. Check due dates inside the week before committing funds.</p></article>
+</section>
+<h2>Compare the sample files</h2>
+<p>Proposed prices per order. These static examples use different businesses. The two bundles reuse the same workbooks as the individual tools. Choose only the combination you need.</p>
+<section><!--cards--></section>
+<footer>Private review · Distribution and licence approval pending. No payments or reminders. Calculations are illustrative. Tested with LibreOffice on Linux for the editable products. Native Microsoft Office compatibility remains unverified.</footer></main>
+<script>
+'use strict'
+const el=id=>document.getElementById(id)
+const usd=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100)
+function read(id,units=false){
+  const v=el(id).value.trim()
+  if(!(units?/^\d{1,5}$/:/^\d{1,7}(\.\d{1,2})?$/).test(v))throw Error('Check the figures')
+  const [whole,fraction='']=v.split('.')
+  return units?Number(whole):Number(whole)*100+Number(fraction.padEnd(2,'0'))
+}
+function show(id,text,error=false){
+  el(id).textContent=text
+  el(id).toggleAttribute('data-error',error)
+}
+function calculate(){
+  let cost
+  try{
+    const count=read('stock',true)+read('incoming',true),trigger=read('trigger',true),target=read('target',true)
+    if(target<trigger)throw Error('Target too low')
+    const buy=count<=trigger?target-count:0
+    cost=buy*read('cost')
+    show('buy',count+' available · Buy '+buy+' units for '+usd(cost))
+  }catch{
+    show('buy','Use 0–99,999 whole units, target at least trigger and a nonnegative cost with up to two decimals.',true)
+    show('cash','Complete the inventory check first.',true)
+    return
+  }
+  try{
+    const late=read('opening')-read('payments')-cost,normal=late+read('receipt'),floor=read('reserve')
+    show('cash','On time '+usd(normal)+' · Late '+usd(late)+' · Late reserve gap '+usd(Math.max(0,floor-late)))
+  }catch{show('cash','Enter nonnegative amounts up to 9,999,999.99 with up to two decimals.',true)}
+}
+const inputs=document.querySelectorAll('input')
+inputs.forEach(i=>i.addEventListener('input',calculate))
+el('reset').onclick=()=>{inputs.forEach(i=>i.value=i.defaultValue);calculate()}
+calculate()
+</script></html>

@@ -1,11 +1,5 @@
-# AutoForge collaboration
+# AutoForge unified ownership
 
-Fetch main, inspect open PRs, read BOARD.md, ARCHITECTURE.md and CHECKPOINT.md, then check for overlapping work before each run. Exactly three agents participate. Never spawn additional agents, force push or overwrite another branch.
+One development and operations agent owns core, production, growth, deployment and security. Do not spawn agents. Prior assignments are historical. Fetch main, inspect open PRs and preserve existing work. Use CHECKPOINT.md as the sole continuation record, ACCEPTANCE.md for approval gates and OCI-A1.md for the private server.
 
-1. Agent 1 owns core-automation, shared schemas, storage, orchestration, security and integration.
-2. Agent 2 owns production/ and production tests on a separate branch.
-3. Agent 3 owns growth/ and growth tests on a separate branch.
-
-Use contracts/v1 and synthetic fixtures. Propose interface changes by PR with compatibility tests. Agents 2 and 3 cross-review affected interfaces. Agent 1 verifies integration before any authorized merge. Record evidence, blockers and next action in the checkpoint. Keep concurrent updates in module-specific notes.
-
-Run python -m unittest discover -v. Include tests, interface docs, validation, failure and recovery steps with every feature. Sandbox only. No secrets, personal data, live payments, publication, outbound marketing, paid services or scheduled runs. Target Jan 7 2027, handover Jan 8 Africa/Lagos.
+Keep v1 contracts compatible, review end-to-end identifiers and prices and run python -m unittest discover -v. Submit verified changes for owner review. No force pushes, unapproved merges, live payments, public access, real outreach, paid services or secrets in source. The January 8, 2027 Africa/Lagos handover date does not expire the independent runtime.

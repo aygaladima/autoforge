@@ -268,6 +268,20 @@ class Pilot(unittest.TestCase):
         self.assertEqual(row["signup_pct"],0)
         self.assertIn("worked example",row["recommendation"])
 
+    def test_public_bundle_and_form_controls(self):
+        origin = "https://example.invalid"
+        path = "/offers/collections-v1"
+        permit = dict(origin=origin,expires=self.now+500,offers=["collections-v1"])
+        with patch.dict(os.environ, ACQUISITION_PUBLIC_ORIGIN=origin), \
+                patch.object(prelaunch,"policy",return_value={"prelaunch":permit}):
+            self.assertIn("400",self.visit(path)[0])
+            permit["licensed_components"] = ["cash13-v1","reorder-v1","followup-v1"]
+            self.assertEqual(self.visit(path)[0],"200 OK")
+            self.assertIn("400",self.visit("/offers/cash13-v1")[0])
+            permit["offers"] = "collections-v1"
+            self.assertIn("400",self.visit(path)[0])
+        self.assertIn("400",self.visit("/margin",[("cost","1"),("cost","2"),("margin","5")])[0])
+
     def test_rc1_timer_and_a1_restore_protocol(self):
         self.schedule()
         self.do("start")

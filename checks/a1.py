@@ -84,6 +84,14 @@ def backup(db):
     print("Verified snapshot",stamp)
 
 
+def acquisition(*args):
+    # Never share the commerce volume, network, channel secrets or OCI credentials.
+    run(*SAFE,"--cpus=.2","--memory=384m","--tmpfs","/tmp:rw,noexec,size=32m",
+        "--mount",f"type=bind,src={STATE}/growth,dst=/register",
+        "-e","GROWTH_REGISTER=/register/register.sqlite",
+        "autoforge-sandbox:local","python","-m",*args)
+
+
 def main(action, archive):
     os.umask(0o077)
     os.environ.update(AUTOFORGE_A1="1", AUTOFORGE_OFFLINE="0", COMPOSE_PROJECT_NAME="autoforge-a1",
@@ -123,11 +131,16 @@ def main(action, archive):
         if mode == "disabled":
             run(*manager,"stop")
             return
-        if action == "drafts":
-            if mode == "pre-launch" and config.get("drafts") is True:
-                run(*SAFE,"--cpus=.2","--memory=384m","--tmpfs","/tmp:rw,noexec,size=32m",
-                    "-v",f"{STATE}/growth:/register","-e","GROWTH_REGISTER=/register/register.sqlite",
-                    "autoforge-sandbox:local","python","-m","growth.desk","campaigns")
+        scheduled = mode == "pre-launch" and config.get("drafts") is True
+        if action == "init-growth":
+            acquisition("growth.operator","init")
+        elif action == "pause":
+            run(*manager,"pause",*flags)
+            if (STATE/"growth/register.sqlite").is_file():
+                acquisition("growth.operator","stop")
+        elif action == "drafts":
+            if scheduled:
+                acquisition("growth.desk","campaigns")
         elif action == "backup":
             backup("recovered.db" if recovered else "state.db")
         elif action == "health":
@@ -136,13 +149,15 @@ def main(action, archive):
                        if row["Health"] == "healthy" and row["State"] == "running"}
             if healthy != {"edge","api","worker"}:
                 raise SystemExit("Check containers and worker heartbeat")
+            if scheduled:
+                acquisition("growth.operator","health")
         else:
             run(*manager,action,*flags)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action",choices="init start restart stop status pause backup restore restore-growth drafts health".split())
+    parser.add_argument("action",choices="init start restart stop status pause backup restore restore-growth init-growth drafts health".split())
     parser.add_argument("--archive")
     args = parser.parse_args()
     main(args.action,args.archive)

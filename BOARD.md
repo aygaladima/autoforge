@@ -1,4 +1,7 @@
-# Integration board
+# AutoForge board
+
+Current work is tracked in [CHECKPOINT.md](CHECKPOINT.md). All earlier assignments below are historical.
+
 
 **Phase 8** — Agent 1 integrates merged production and acquisition modules through PR #19. Native A1 private rehearsal only. Account review and host acceptance pending. See [OCI-A1.md](OCI-A1.md).
 

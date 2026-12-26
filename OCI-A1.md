@@ -11,6 +11,10 @@ The RC1 AMD64 archive stays unchanged. This branch adds a native Linux ARM64 bui
 5. Only after authorization, select Compute → Instances → Create instance. Choose an eligible Ubuntu 24.04 LTS ARM64 platform image, VM.Standard.A1.Flex, 2 OCPUs, 12 GB RAM and 50 GB encrypted boot disk at eligible default performance. Disable optional backup policies and paid add-ons. Use an existing protected VCN and approved private administration route. Permit SSH only from the owner's trusted route and address. Deny inbound web, database, Docker and administration ports in both NSGs and security lists, including IPv6. Allow only required DNS, clock and HTTPS package access via an existing free route. Use an Ed25519 SSH public key. Confirm every item is Always Free eligible and estimated recurring charges are zero before creating. Do not proceed without a working private access and recovery plan.
 6. Keep the boot volume persistent. Plan independent encrypted storage outside this host. A second existing Linux host or NAS, power, connectivity, domain, certificate management, outbound traffic and provider fees can have costs. If there is no independently available zero-cost option, leave the relevant gate open. Do not purchase one.
 
+### Read-only account check
+
+In the OCI Console select your home region and open Cloud Shell. Upload the reviewed [oci_review.py](checks/oci_review.py) file and run `python3 oci_review.py` from its directory. It uses the existing OCI CLI session and OCI_REGION and OCI_TENANCY environment variables. If either is missing set it locally from your account settings. Do not send account IDs, passwords, SSH keys or codes. Share only the summary. Domain indices are in CLI list order. A listed shape and available service quota do not prove free entitlement or physical capacity. Unknown values require manual verification. This command cannot create anything or approve a budget.
+
 ## 2. Prepare the approved machine
 
 Use a dedicated system with rootful Docker without UID remapping. Keep UID 10001 reserved. Confirm SSH fingerprint from a trusted source before login. Disable password and root SSH login after testing a second key session. Keep the firewall enabled and apply security updates. The following commands assume Ubuntu, network access to trusted registries and an approved commit from PR #19. Replace APPROVED_SHA with the full reviewed SHA.
@@ -26,6 +30,7 @@ sudo git status --short
 uname -m
 sudo docker compose version
 sudo bash checks/arm64.sh
+sudo bash checks/qualify-a1.sh
 sudo systemd-analyze verify deploy/a1/*.service deploy/a1/*.timer
 sudo bash deploy/a1/install.sh
 ```
@@ -65,10 +70,13 @@ The customer edge listens only on 127.0.0.1:8443. Staff use 127.0.0.1:9443 with 
 Worker CPU cap is 1.1, API 0.55 and edge 0.15. The optional draft container gets 0.2 and 384 MiB, no network or order volume. Shared limits do not reserve capacity for builds, the OS or maintenance. Schedule builds outside service hours. Monitor disk, memory and CPU. Keep the existing daily intake limit conservative. The acquisition worker runs Agent 3's Lagos calendar and checks approvals and suppression on every run. No sending or publication. On a new synthetic register only, initialize once.
 
 ```sh
-sudo docker run --rm --pull=never --network none --read-only --cap-drop ALL -v /var/lib/autoforge/growth:/register -e GROWTH_REGISTER=/register/register.sqlite autoforge-sandbox:local python -m growth.outreach init
+sudo python3 checks/a1.py init-growth
+sudo docker run --rm -it --pull=never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,size=32m --mount type=bind,src=/var/lib/autoforge/growth,dst=/register -e GROWTH_REGISTER=/register/register.sqlite autoforge-sandbox:local python -m growth.operator dashboard
 ```
 
-Follow [growth/PHASE7.md](growth/PHASE7.md) with the same register. After separate scheduling approval set pre-launch and drafts true, then enable `sudo systemctl enable --now autoforge-drafts.timer`. Never enable the older RC1 draft timer alongside it. A persistent hourly check catches missed timer firings. Campaign controls and calendar deduplication still apply.
+On upgrades first stop the previous scheduler and back up the register. init-growth also upgrades a legacy register in place. Use [growth/PHASE8.md](growth/PHASE8.md) for dashboard commands. Keep channels and publication disabled. Do not install the standalone user timers on this host. After scheduling approval select pre-launch and drafts true, then run `sudo systemctl enable --now autoforge-drafts.timer` and `sudo systemctl start autoforge-task@drafts.service`. The timer checks every five minutes. The health check requires a pulse within 15 minutes. The host pause command also stops campaigns if a register exists. Renew each approval explicitly after recovery. Preserve the independent contact encryption key if future intake is approved.
+
+Before acceptance run `sudo bash checks/qualify-a1.sh` while idle. This disposable check exercises acquisition, encrypted recovery and 30 orders spanning nine offers. Retain its output and the Git SHA. Then check `systemctl list-timers 'autoforge*'`, `sudo python3 checks/a1.py health` and backup integrity before and after an approved reboot. Record the boot IDs from `cat /proc/sys/kernel/random/boot_id` and confirm they differ. Verify timer runs and service logs across boots without a laptop connection. Repeat recovery on another authorized host. CI cannot certify this step.
 
 Use [OPERATIONS-RC1.md](OPERATIONS-RC1.md) for the separate trusted monitor and probe timer. Connect via an authenticated private tunnel ending at localhost:9443, resolving the certificate hostname appropriately. Configure the backup check against the newest independently copied .afb via a maintained regular file. Test missed heartbeats, expired certificates, backup age, low disk, payment holds, pause and receiver acknowledgement. An external host, independent route and approved alert receiver remain required. No external notifications are enabled.
 

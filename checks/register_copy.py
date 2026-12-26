@@ -29,6 +29,12 @@ def transfer(action, path, archive, key):
                 raise ValueError("Invalid register")
             db.execute("SELECT person,state,purpose FROM consent LIMIT 1")
             db.execute("UPDATE controls SET enabled=0")
+            db.execute("UPDATE drafts SET status='cancelled' WHERE status='review'")
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='pulse'").fetchone():
+                # Restore must be safe even for an older register without triggers.
+                db.execute("UPDATE sources SET active=0")
+                db.execute("UPDATE outbox SET state='cancelled' WHERE state IN ('approved','review')")
+                db.execute("DELETE FROM pulse")
         if action == "restore":
             os.link(output,path)
 

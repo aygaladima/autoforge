@@ -7,6 +7,7 @@ on:
       - "requirements-linux-arm64.lock"
       - "conversion.py"
       - "checks/portfolio.py"
+      - "checks/qualify-a1.sh"
       - "production/**"
 permissions:
   contents: read
@@ -16,28 +17,13 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      # Use Agent 1's exact ARM build inputs in CI until #19 reaches main.
-      - uses: actions/checkout@v4
-        if: hashFiles('requirements-linux-arm64.lock') == ''
-        with:
-          persist-credentials: false
-          ref: 0eff44c460c23b6df73f66b1dc5161d0c9fb2a4e
-          path: a1-build
-          sparse-checkout: |
-            Dockerfile
-            .dockerignore
-            requirements-linux-arm64.lock
-          sparse-checkout-cone-mode: false
       - name: Build native images from the application Dockerfiles
         shell: bash
         run: |
           test "$(uname -m)" = aarch64
-          if [[ ! -f requirements-linux-arm64.lock ]]; then
-            cp a1-build/{Dockerfile,.dockerignore,requirements-linux-arm64.lock} .
-          fi
           for role in api worker; do
             file=Dockerfile
             tag=autoforge-sandbox:local
@@ -53,12 +39,9 @@ jobs:
       - name: Qualify all formats and recover synthetic orders without network
         shell: bash
         run: |
-          docker run --rm --network none --pull never --read-only --cap-drop ALL \
-            --security-opt no-new-privileges --pids-limit 128 --cpus 1.1 --memory 3g \
-            --memory-swap 3g --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
-            -e HOME=/tmp -v "$PWD/checks:/app/checks:ro" autoforge-worker:local \
-            python -m checks.portfolio --arm64 2>&1 | tee "$RUNNER_TEMP/qualification" || {
-              tail -6 "$RUNNER_TEMP/qualification" | sed 's/^/::error::/'
+          docker pull "$(awk '/image: nginx:/{print $2}' compose.private.yaml)"
+          bash checks/qualify-a1.sh 2>&1 | tee "$RUNNER_TEMP/qualification" || {
+            tail -6 "$RUNNER_TEMP/qualification" | sed 's/^/::error::/'
               exit 1
             }
           echo "::notice::$(tail -1 "$RUNNER_TEMP/qualification")"

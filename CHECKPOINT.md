@@ -1,4 +1,7 @@
-# Agent 1 checkpoint
+# AutoForge continuation checkpoint
+
+Merged baseline 2885206 incorporates #19, #20 and #21. One maintainer owns the combined deployment. The unified-operations branch aligns acquisition health and recovery, adds read-only Cloud Shell checks and uses a single host procedure in OCI-A1.md. Local private browser rehearsal passed both widths for nine offers. See the PR head for CI evidence. Pending actual OCI quotas, zero-cost estimate, private access, target-host qualification, reboot and independent restore. Commercial release stays locked per ACCEPTANCE.md. Older entries and module checkpoints are historical.
+
 
 ## Phase 8 · independent ARM64 operations
 

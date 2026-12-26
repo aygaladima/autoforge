@@ -15,6 +15,7 @@ from wsgiref.simple_server import make_server, WSGIRequestHandler
 
 from growth.channels import cipher, identity, suppress
 from growth.desk import USD
+from production.portfolio import PRODUCTS
 from growth.listings import PREVIEWS, SAMPLES_BY_NAME
 from growth.positioning import PITCH
 from growth.sources import policy, endpoint
@@ -80,12 +81,28 @@ def submit(db, key, data, mode, now):
 
 def route(db, env, headers, now):
     method, path = env["REQUEST_METHOD"], env["PATH_INFO"]
-    approved = policy().get("prelaunch", {})
+    rules = policy()
+    if not isinstance(rules,dict):
+        raise PermissionError
+    approved = rules.get("prelaunch", {})
     public = bool(os.getenv("ACQUISITION_PUBLIC_ORIGIN"))
     origin = os.getenv("ACQUISITION_PUBLIC_ORIGIN", "http://127.0.0.1:8091")
-    if public and (approved.get("origin") != origin or approved.get("expires",0) <= now
-                   or endpoint(origin+"/").path != "/"):
-        raise PermissionError
+    if public:
+        if (not isinstance(approved,dict) or approved.get("origin") != origin
+                or type(approved.get("expires")) is not int or approved["expires"] <= now
+                or endpoint(origin+"/").path != "/"):
+            raise PermissionError
+        offers = approved.get("offers")
+        if (not isinstance(offers,list) or not offers or len(offers)>len(USD)
+                or any(not isinstance(k,str) or k not in USD for k in offers)
+                or len(set(offers)) != len(offers)):
+            raise PermissionError
+        # Publication of a bundle needs explicit rights for each included original.
+        licensed = approved.get("licensed_components",[])
+        if (not isinstance(licensed,list) or any(not isinstance(k,str) or k not in PRODUCTS for k in licensed)
+                or any(part not in licensed for k in offers if k in PRODUCTS
+                       for part in PRODUCTS[k]["components"])):
+            raise PermissionError
     mode = "public" if public else "synthetic"
     keys = [key for key in USD if not public or key in approved["offers"]]
     data = {}
@@ -95,7 +112,11 @@ def route(db, env, headers, now):
         size = int(env["CONTENT_LENGTH"])
         if not 1 <= size <= 4096:
             raise ValueError
-        data = dict(parse_qsl(env["wsgi.input"].read(size).decode(), max_num_fields=6, strict_parsing=True))
+        body = env["wsgi.input"].read(size)
+        pairs = parse_qsl(body.decode(), max_num_fields=6, strict_parsing=True, keep_blank_values=True)
+        data = dict(pairs)
+        if len(body) != size or len(data) != len(pairs):
+            raise ValueError
     elif method != "GET":
         raise PermissionError
     cookie = SimpleCookie(env.get("HTTP_COOKIE",""))

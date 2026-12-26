@@ -16,9 +16,12 @@ from playwright.sync_api import sync_playwright, expect
 import access
 import artifacts
 from growth.fixture import transport
+from growth.listings import PREVIEWS, SAMPLES_BY_NAME
+from growth.monitor import studio_traffic
 from integration import application
 import payments
-from production import INDEX, render
+from production import render
+from production.portfolio import INDEX, PRODUCTS, verify
 from production.demo import EXAMPLES
 
 
@@ -31,7 +34,18 @@ def variants():
 
 
 def submit(page, key, offer, fields, fmt, formats):
-    page.locator("#catalogue article").filter(has_text=offer["title"]).locator("button").click()
+    card = page.locator("#offer-" + key)
+    expect(card.locator("h3")).to_have_text(offer["title"])
+    expect(card).to_contain_text(f"USD {offer['amount']/100:.2f}")
+    if not card.locator("details").evaluate("el => el.open"):
+        card.locator("summary").click()
+    expect(card.locator("details p").first).to_be_visible()
+    for i, (slug, _) in enumerate(PREVIEWS[key]):
+        with page.expect_download() as result:
+            card.locator("details button").nth(i).click()
+        assert result.value.path().read_bytes() == SAMPLES_BY_NAME[slug].read_bytes()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    card.get_by_role("button", name="Choose").click()
     form = page.locator("#details")
     assert form.locator("[name=format] option").all_text_contents() == formats
     form.locator("[name=format]").select_option(fmt)
@@ -63,9 +77,11 @@ def journey(browser, store, user, password, width, full, index):
     page.fill("[name=login]", user)
     page.fill("[name=password]", password)
     page.click("#login button")
-    expect(page.locator("#catalogue article")).to_have_count(4)
+    expect(page.locator("#catalogue article")).to_have_count(9)
     expect(page.locator("#orders article")).to_have_count(0)
     formats = (["fods", "xlsx"] if key in ("pricing-v1", "planner-v1") else ["fodt", "docx"]) + ["pdf", "zip"]
+    if key in PRODUCTS:
+        formats = ["zip"]
     secret = "sk_test_" + secrets.token_hex(24)
     for fmt in formats if full else formats[:1]:
         submit(page, key, offer, fields, fmt, formats)
@@ -92,7 +108,9 @@ def journey(browser, store, user, password, width, full, index):
         assert result.value.suggested_filename == f"autoforge-{oid}.{fmt}"
         assert artifacts.validate(fmt, data) == store.db.execute(
             "SELECT sha FROM artifacts WHERE oid=? AND ext=?", (oid, fmt)).fetchone()[0]
-        if fmt == formats[0]:
+        if key in PRODUCTS:
+            verify(key, data)
+        elif fmt == formats[0]:
             assert data == render.render(oid, key, fields)
         expect(card.locator("small")).to_have_text("delivered")
         card.locator("summary").click()
@@ -101,6 +119,8 @@ def journey(browser, store, user, password, width, full, index):
         expect(page.locator("#notice")).to_have_text("Support request recorded.")
         assert store.db.execute("SELECT count(*) FROM tickets WHERE oid=?", (oid,)).fetchone()[0] == 1
         print("PASS", width, key, fields.get("type", ""), fmt, flush=True)
+    traffic = studio_traffic(store.db)
+    assert traffic["catalogue"] and traffic[PREVIEWS[key][0][0]]
     page.click("#exit")
     expect(page.locator("#login")).to_be_visible()
     page.close()
@@ -118,6 +138,8 @@ def main(full):
         password = secrets.token_urlsafe(32)
         for i, (key, _, _) in enumerate(variants()):
             access.enroll(store.db, f"buyer{i}", "customer", password)
+            access.enroll(store.db, f"wide{i}", "customer", password)
+            access.control(store.db, dict(role="owner", id="fixture"), "offer." + key, True)
             access.control(store.db, dict(role="owner", id="fixture"), "auto." + key, True)
         api = stack.enter_context(subprocess.Popen([sys.executable, "app.py", "private"], env=env))
         stack.callback(api.terminate)
@@ -143,7 +165,8 @@ def main(full):
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
         stack.callback(browser.close)
         for i, _ in enumerate(variants()):
-            journey(browser, store, f"buyer{i}", password, (375, 1280)[i % 2], full, i)
+            journey(browser, store, f"buyer{i}", password, 375, full, i)
+            journey(browser, store, f"wide{i}", password, 1280, full, i)
 
 
 if __name__ == "__main__":

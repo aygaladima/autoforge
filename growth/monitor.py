@@ -67,3 +67,9 @@ if __name__ == "__main__":
     with closing(sqlite3.connect(Path(sys.argv[1]).resolve().as_uri()+"?mode=ro", uri=True)) as db:
         db.execute("BEGIN")
         print(json.dumps(report(db), indent=2))
+
+
+def studio_traffic(db):
+    """Aggregate private request counts. Refreshes count separately."""
+    return dict(db.execute("""SELECT detail,count(*) FROM activity
+        WHERE category='studio-request' GROUP BY detail"""))

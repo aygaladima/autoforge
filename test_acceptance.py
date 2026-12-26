@@ -45,7 +45,7 @@ class Acceptance(unittest.TestCase):
         seed=pyotp.random_base32()
         pwd="fixture-password"
         with patch("time.time",return_value=1234567890),patch("builtins.print"),patch(
-            "builtins.input",side_effect=["YES","owner1","20","YES","YES","","",""]),patch(
+            "builtins.input",side_effect=["YES","owner1","20","YES","YES"] + [""] * 8),patch(
             "owner.getpass",side_effect=[pwd,pwd,seed,pyotp.TOTP(seed).at(1234567890)]):
             owner.configure(self.s)
         self.assertTrue(self.s.paused())

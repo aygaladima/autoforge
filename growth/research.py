@@ -3,10 +3,15 @@ import json
 import re
 from datetime import UTC, datetime
 
-from production import INDEX
+from production.portfolio import INDEX
 
 # Map specific phrases to possible template fits. Never treat a hit as a sale.
 TERMS = {
+    "cash13-v1": ("cash forecast template", "13-week cash forecast"),
+    "reorder-v1": ("reorder spreadsheet", "stock planning workbook"),
+    "followup-v1": ("invoice tracker", "quotation tracker"),
+    "collections-v1": ("collections and cash workbook",),
+    "operations-v1": ("stock and cash planning templates",),
     "pricing-v1": ("pricing spreadsheet", "gross margin", "price calculator"),
     "planner-v1": ("custom pricing workbook", "custom cost spreadsheet"),
     "brief-v1": ("project brief template", "project scoping document"),
@@ -59,7 +64,7 @@ def matches(latest, source):
             hits = [term for term in terms if re.search(r"\b" + term + r"\b", text)]
             if not hits:
                 continue
-            kind = "product" if key == "pricing-v1" else "service"
+            kind = "product" if ("product", key) in INDEX else "service"
             offer = INDEX[kind, key]
             results.append(dict(
                 id=f"{ocid}-{key}", source=source, mode="demo" if source == "synthetic" else "unverified import",

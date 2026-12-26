@@ -1,6 +1,6 @@
 # Owner onboarding for the private customer studio
 
-For acquisition setup, weekly controls, channel instructions and 30-day measurement, start with [Phase 6](PHASE6.md).
+For acquisition setup, weekly controls, channel instructions and 30-day measurement, start with [Phase 7](PHASE7.md).
 ## Owner configuration of 25 December 2026
 
 USD is the primary currency. Paystack is the selected processor and merchant review is pending. Retain 700, 1200, 900 and 600 cents for pricing, personalized planner, brief and billing respectively. No currency conversion, NGN price file, payment credentials, test overlay, paid tools or public listener. A currency printed inside the workbook does not change checkout. Additional spending is USD 0.
@@ -37,7 +37,7 @@ The acceptance matrix uses synthetic checkout responses and a separate worker. T
 
 ## 2. Provision and rehearse
 
-Follow [private owner setup](../OWNER.md) to enroll the first owner, select available offers and assign individual operator, viewer and test buyer accounts. Setup pauses intake. Review the settings before resuming. No public registration. Use synthetic service data. Check the four USD proposals and the [format table](MONTH_ONE.md). Select the template, checkout currency and one file format. Fill every required field, including all six item names for a planner. For billing enter unit price in minor units. For example 1275 represents USD 12.75. Document currency is separate from the template price. Check the confirmation and verify exactly one pending order in My orders.
+Follow [private owner setup](../OWNER.md) to enroll the first owner, select available offers and assign individual operator, viewer and test buyer accounts. Setup pauses intake. Review the settings before resuming. No public registration. Use synthetic service data. Check the nine USD prices and the [format table](MONTH_ONE.md). Select the template, checkout currency and one file format. Fill every required field, including all six item names for a planner. For billing enter unit price in minor units. For example 1275 represents USD 12.75. Document currency is separate from the template price. Check the confirmation and verify exactly one pending order in My orders.
 
 The same form retries with the same request key. A new selection or reload generates another key. After any uncertain response refresh My orders first. Never submit a second order just to investigate. Report mismatches to staff. Sign out after use.
 

@@ -67,7 +67,7 @@ def main(root):
                 expect(page.locator("#catalogue article")).to_have_count(4)
                 expect(page.locator("#orders article")).to_have_count(0)
                 offer=store.offers["service" if i==0 else "product",key]
-                page.locator("#catalogue article").filter(has_text=offer["title"]).locator("button").click()
+                page.locator("#catalogue article").filter(has_text=offer["title"]).get_by_role("button",name="Choose").click()
                 fields={}
                 if key=="brief-v1":
                     fields=dict(EXAMPLES[key],title="Private browser rehearsal")

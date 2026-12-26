@@ -8,7 +8,7 @@ import shutil
 
 from growth.desk import check, USD
 from growth.discovery import GUIDES
-from growth.listings import PREVIEWS
+from growth.listings import PREVIEWS, SAMPLES_BY_NAME
 from growth.positioning import PITCH
 
 CHANNELS = ("search", "linkedin", "community", "referral", "direct", "unknown")
@@ -28,7 +28,7 @@ def build(folder):
         links = []
         for name, caption in PREVIEWS[key]:
             pdf = name + ".pdf"
-            shutil.copyfile(Path(__file__).resolve().parents[1] / "production/previews" / pdf, folder / pdf)
+            shutil.copyfile(SAMPLES_BY_NAME[name], folder / pdf)
             links.append(f"[{caption}]({pdf})")
         index.append(f"- [{search}]({key}.md) · {price}")
         body = body.replace('href="/tools/price"', 'href="http://127.0.0.1:8090/tools/price"')
@@ -57,7 +57,7 @@ Local review route `{path}` leads to `/offers/{key}`. Replace private paths only
 
 {post}
 
-I work on AutoForge. Our {price} template is in private review. {scope}
+I work on AutoForge. Our {price} offer is in private review. {scope}
 
 ## Community answer for a relevant public question
 

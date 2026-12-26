@@ -14,6 +14,8 @@ def catalogue():
     result = {}
     try:
         for key, (kind, row) in listings.rows.items():
+            if key not in COPY:  # Legacy flat-file fixture only
+                continue
             ext, summary, scope = COPY[key]
             name, choices = listings.choices(key)
             options = [] if not name else [

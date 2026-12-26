@@ -26,3 +26,53 @@ PITCH = {
         "The private studio fills one quotation or one invoice. Check local tax requirements. Recalculate totals manually after editing.",
         "A quote expiry is the last day to accept a price. An invoice due date is the deadline for payment. Label the date before sending either document and verify quantity times unit price."),
 }
+
+PITCH.update({
+    "cash13-v1": (
+        "How to spot a cash shortfall in a 13-week forecast",
+        "For small business owners deciding when to buy equipment or pay suppliers.",
+        "A quarter ending at USD 1,935 can hide a weekly low of minus USD 180. Against a USD 500 reserve the gap is USD 680.",
+        "Enter weekly flows in USD. Check daily deadlines separately because weekly totals can hide a midweek shortfall.",
+        "Before signing a purchase order, move its payment forward one week in a copy of your forecast. Compare the lowest closing balance with the reserve you need."),
+    "reorder-v1": (
+        "How many units to reorder after counting incoming stock",
+        "For retailers checking a supplier order against up to 20 stock lines.",
+        "Eight on hand plus four incoming puts you below a trigger of 15. To reach 40, buy 28 at USD 2.50 each for USD 70.",
+        "Use whole units and confirmed deliveries. Check freight and pack sizes before ordering manually.",
+        "Count confirmed deliveries before replenishing stock. With eight in stock and eight coming, a trigger of 15 means you can hold off. With only four coming, check your target quantity."),
+    "followup-v1": (
+        "How to review unpaid invoices and expiring quotes together",
+        "For consultants and service businesses reviewing up to 20 open documents.",
+        "Invoice I-011 is USD 650. A USD 300 payment leaves USD 350 overdue on 4 January 2027. Enter 650 paid to clear it.",
+        "Update the review date yourself. This tracker neither issues invoices nor sends reminders.",
+        "Keep an expiring quote separate from an overdue invoice. Check the expiry with your prospect and reconcile partial payments before following up on a balance."),
+    "collections-v1": (
+        "How to turn an invoice review into a weekly cash forecast",
+        "For freelancers planning expenses around uncertain client payment dates.",
+        "An overdue balance of USD 350 is still outstanding. Copy it into the forecast once in the likely receipt week and test a one-week delay.",
+        "Includes the follow-up tracker and 13-week forecast. Move values between files manually.",
+        "An invoice due date is a starting assumption. Move the receipt one week later in a forecast copy and check whether you can still cover rent."),
+    "operations-v1": (
+        "How to check restocking costs against expected customer payments",
+        "For small retailers coordinating stock, collections and weekly cash.",
+        "Copy a USD 70 reorder into the payment week. Move a USD 350 expected receipt to the following week and check the reserve gap.",
+        "Includes follow-up, reorder and cash workbooks. Transfer values manually and count each payment once.",
+        "Before restocking, match supplier payment dates to expected receipts. Try a delayed receipt and compare the reserve gap before committing to a purchase.")
+})
+
+RELATED = {
+    "pricing-v1": "operations-v1", "planner-v1": "operations-v1",
+    "billing-v1": "collections-v1", "brief-v1": "collections-v1",
+    "cash13-v1": "collections-v1", "followup-v1": "collections-v1",
+    "reorder-v1": "operations-v1", "collections-v1": "operations-v1",
+}
+
+
+def enrich(offers):
+    available = {o["id"]: o for o in offers}
+    for key, offer in available.items():
+        _, buyer, example, scope, _ = PITCH[key]
+        offer.update(buyer=buyer, example=example, scope=scope)
+        bundle = available.get(RELATED.get(key))
+        if bundle:
+            offer["compare"] = bundle["id"]

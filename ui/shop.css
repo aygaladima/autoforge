@@ -22,3 +22,7 @@ small{letter-spacing:.09em;text-transform:uppercase;font-weight:700;color:#30675
 details{margin-top:14px}
 summary{cursor:pointer}
 p,label{color:#445e5d}
+#catalogue details{margin:1rem 0}
+#catalogue summary,#catalogue a{font-weight:600;color:#126256}
+#catalogue details button{background:#e6f4ee;color:#14463f;text-align:left;margin:0 0 .6rem;width:100%}
+#catalogue article:target{outline:3px solid #126256;scroll-margin:16px}

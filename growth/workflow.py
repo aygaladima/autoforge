@@ -90,9 +90,9 @@ def inbound():
 
 
 def discovery_paths():
-    from growth.listings import COPY
+    from growth.positioning import PITCH
     return ["/", "/products", "/services", "/product", "/service", "/tools", "/tools/price", "/faq",
-            "/learn", *GUIDES, *("/offers/" + key for key in COPY)]
+            "/learn", *GUIDES, *("/offers/" + key for key in PITCH)]
 
 
 if __name__ == "__main__":

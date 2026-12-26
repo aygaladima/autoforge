@@ -11,9 +11,11 @@ import time
 from growth.calendar_review import execute
 from growth.outreach import PURPOSE, prepare_draft
 from growth.support import ESCALATE
-from production import INDEX
+from production.portfolio import INDEX
 
-USD = {"pricing-v1": 700, "planner-v1": 1200, "brief-v1": 900, "billing-v1": 600}
+USD = {"pricing-v1": 700, "planner-v1": 1200, "brief-v1": 900, "billing-v1": 600,
+       "cash13-v1": 1200, "reorder-v1": 900, "followup-v1": 800,
+       "collections-v1": 1600, "operations-v1": 2200}
 OFF_FLAGS = ("PAYSTACK_USD_TEST", "PAYSTACK_NGN_TEST", "PAYSTACK_FILE", "PAYSTACK_APPROVAL_FILE",
              "NGN_PRICES_FILE", "STRIPE_TEST_SECRET")
 

@@ -1,5 +1,7 @@
 # AutoForge acquisition · owner runbook
 
+**Current guide** — [Phase 7 commercial operations](PHASE7.md) supersedes the earlier offer counts and launch procedures below.
+
 **Private review only.** USD prices are unchanged. Paystack is under review and off. No public checkout, hosted advertising, live email, automatic posting, paid tools or background schedules. Start the 30-day measurement clock only after separate commercial activation. This runbook and the local commands need no ChatGPT or Codex subscription.
 
 ## First-time buyer review
@@ -82,7 +84,7 @@ Proposed decision targets for one 30-day cohort, **not forecasts or actual resul
 
 Copy the blank cohort.csv to a private monthly file. Use authorized, deduplicated and aggregated records only. Group one row per purchased offer and first qualifying channel. For nonbuyers use the first qualifying offer. Count each person once. For buyers with multiple offers use the first purchased offer and include only orders for that offer in this cohort metric. Reconcile all other sales separately. Do not treat clicks as unique people. Without a lawful method to deduplicate and match purchases, leave the report unscored.
 
-- offer is one of the four IDs above. channel is search, linkedin, community, referral, direct or unknown.
+- offer is one of the nine IDs in [commercial operations](PHASE7.md). channel is search, linkedin, community, referral, direct or unknown.
 - qualified counts distinct nonstaff, nonbot visitors who opened an offer and requested its preview or started checkout. buyers counts those visitors with a verified paid order. orders counts matching verified orders, excluding simulations and repeats of the same receipt.
 - refund_cents is the USD amount refunded for those orders. Sales equal catalogue price times orders less refunds, before taxes, fees and other costs. Use only unchanged full-price USD orders. This metric is neither profit nor settlement.
 - responses counts at most one voluntary post-delivery rating per buyer. satisfied counts 4 or 5 on a five-point scale. Never enter names, email, identifiers or testimonials.

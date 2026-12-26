@@ -141,6 +141,10 @@ class Combined(test_web.Web):
             "invoice": ("Invoice", "I-017", "Due", "USD 153.00"),
             "quotation": ("Quotation", "Q-017", "Valid through", "USD 153.00"),
         }
+        from production.portfolio import PRODUCTS
+        for key in PRODUCTS:
+            for name, _ in PREVIEWS[key]:
+                claims[name] = ("WORKED EXAMPLE / USD", "Version 1.0")
         self.assertEqual(set(claims), {name for rows in PREVIEWS.values() for name, _ in rows})
         for key, samples in PREVIEWS.items():
             page = self.request("/offers/" + key)

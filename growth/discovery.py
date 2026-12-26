@@ -67,6 +67,16 @@ GUIDES = {
 }
 
 
+from growth.positioning import PITCH
+from production.portfolio import PRODUCTS
+
+for key, item in PRODUCTS.items():
+    title, buyer, example, scope, lesson = PITCH[key]
+    GUIDES["/learn/" + key.removesuffix("-v1")] = (
+        title, buyer, key, "Preview " + item["title"],
+        f"<p>{lesson}</p><h2>Try the numbers</h2><p>{example}</p><p>{scope}</p>")
+
+
 def learn(path, combined):
     if path == "/learn":
         cards = "".join(f'<a class="card" href="{url}"><h2>{escape(title)}</h2>'

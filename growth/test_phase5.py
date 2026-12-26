@@ -22,7 +22,8 @@ class CommercialAcceptance(unittest.TestCase):
         self.addCleanup(db.close)
         run(db, "init")
         key = "planner-v1"
-        self.assertEqual(set(CAMPAIGNS), {"planner-v1", "pricing-v1", "billing-v1", "brief-v1"})
+        from production.portfolio import INDEX
+        self.assertEqual(set(CAMPAIGNS), {sku for _, sku in INDEX})
         monday = datetime(2027, 1, 4, 8, tzinfo=timezone.utc)
         def due(now=monday):
             return execute(db, "due", now=now)["reviews"]

@@ -1,5 +1,7 @@
 # Launch review · private draft
 
+**Current guide** — [Phase 7 commercial operations](PHASE7.md) supersedes the earlier offer counts and launch procedures below.
+
 These offers were exercised with integrated main fd7188d including Agent 2’s templates and Core's independent worker. The prices below come from production/catalog.json and remain proposals. No market demand, commercial approval, platform eligibility or sales are established. Use the synthetic examples in the combined storefront for review. Guide and Review are integration fixtures only.
 
 ## Price and profit planner · USD 7.00

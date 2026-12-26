@@ -18,7 +18,7 @@ class Acquisition(TestCase):
         build(self.folder)
 
     def test_assets(self):
-        self.assertEqual(len(list(self.folder.glob("*.pdf"))), 5)
+        self.assertEqual(len(list(self.folder.glob("*.pdf"))), 13)
         listings = Listings()
         self.addCleanup(listings.store.db.close)
         for key, amount in USD.items():

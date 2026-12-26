@@ -78,7 +78,8 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
             return data
 
         def dispatch(self):
-            paystack = (fixture or merchant.enabled(store.db)) if restricted else None
+            live = merchant.live() if restricted else None
+            paystack = (live or fixture or merchant.enabled(store.db)) if restricted else None
             modes = ["USD"] if paystack else []
             route = self.command, self.path
             auth = self.headers.get("Authorization", "")
@@ -120,11 +121,14 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                         store.db.execute("DELETE FROM sessions WHERE hash=?", (access.fingerprint(auth[7:]),))
                         access.audit(store.db, actor["id"], "logout")
                     return self.reply(200, {})
-                if route == ("POST", "/paystack-test") and paystack:
+                if route == ("POST", "/paystack-live" if live else "/paystack-test") and paystack:
                     size = int(self.headers.get("Content-Length", "0"))
                     if not 0 < size <= 65536 or len(self.headers.get_all("X-Paystack-Signature", [])) != 1:
                         raise ValueError()
-                    applied = payments.webhook(store,self.rfile.read(size),self.headers["X-Paystack-Signature"],paystack)
+                    raw = self.rfile.read(size)
+                    if len(raw) != size:
+                        raise ValueError()
+                    applied = payments.webhook(store,raw,self.headers["X-Paystack-Signature"],paystack)
                     return self.reply(200, {"applied":applied})
                 if route == ("POST", "/stripe-test") and stripe:
                     size = int(self.headers.get("Content-Length", "0"))

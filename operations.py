@@ -55,11 +55,12 @@ def releasable(store, oid, customer):
     """Read-only eligibility hint. Repeat under the download write lock."""
     from production.portfolio import INDEX
     from pricing import matches
+    import merchant
     row = store.db.execute("""
         SELECT o.* FROM orders o
         JOIN controls c ON c.name='auto.'||o.offer_id AND c.value='1'
         JOIN accounts a ON a.id=o.customer_id AND a.enabled AND a.role='customer'
-        JOIN checkout b ON b.oid=o.id AND b.provider='paystack-test' AND b.state='verified'
+        JOIN checkout b ON b.oid=o.id AND b.provider=? AND b.state='verified'
         JOIN providers v ON v.oid=o.id AND v.provider=b.provider
         JOIN payments p ON p.order_id=o.id AND p.status='verified'
             AND p.currency=o.currency AND p.amount=o.amount
@@ -74,7 +75,7 @@ def releasable(store, oid, customer):
                 (other.customer_id=o.customer_id AND t.topic='Security incident')))
         AND NOT EXISTS (SELECT 1 FROM audit WHERE order_id=o.id AND
             action IN ('operator_reopened','review_required','grant_issued','support_opened'))
-        """, (oid, customer)).fetchone()
+        """, ("paystack-live" if merchant.live() else "paystack-test",oid,customer)).fetchone()
     if not row or store.paused() or not store.offered(row["offer_id"]):
         return False
     offer = INDEX.get((row["kind"], row["offer_id"]))

@@ -127,3 +127,8 @@ def select(db, actor, allow):
                 raise ValueError("No authorized window")
             db.execute("INSERT INTO controls VALUES('usd_window',?)",(marker,))
         access.audit(db,actor["id"],"USD test window "+("accepted" if allow else "closed"))
+
+
+def live():
+    """RC1 release interlock. No environment value, file or dashboard action can enable live credentials."""
+    return None

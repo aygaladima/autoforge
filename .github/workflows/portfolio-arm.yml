@@ -1,0 +1,49 @@
+name: ARM64 portfolio
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/portfolio-arm.yml"
+      - "Dockerfile*"
+      - "requirements-linux-amd64.lock"
+      - "conversion.py"
+      - "checks/portfolio.py"
+      - "production/**"
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build native images from the application Dockerfiles
+        shell: bash
+        run: |
+          test "$(uname -m)" = aarch64
+          for role in api worker; do
+            file=Dockerfile
+            tag=autoforge-sandbox:local
+            if [[ "$role" == worker ]]; then
+              file=Dockerfile.worker
+              tag=autoforge-worker:local
+            fi
+            if ! docker build --progress=plain -t "$tag" -f "$file" . 2>&1 | tee "$RUNNER_TEMP/build"; then
+              grep -E 'ERROR:|^#[0-9]+ [0-9.]+ (E:|FAIL:|ERROR:)' "$RUNNER_TEMP/build" | tail -5 | sed 's/^/::error::/'
+              exit 1
+            fi
+          done
+      - name: Qualify all formats and recover synthetic orders without network
+        shell: bash
+        run: |
+          docker run --rm --network none --pull never --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --pids-limit 128 --cpus 2 --memory 2g \
+            --memory-swap 2g --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
+            -e HOME=/tmp -v "$PWD/checks:/app/checks:ro" autoforge-worker:local \
+            python -m checks.portfolio --arm64 2>&1 | tee "$RUNNER_TEMP/qualification" || {
+              tail -6 "$RUNNER_TEMP/qualification" | sed 's/^/::error::/'
+              exit 1
+            }
+          echo "::notice::$(tail -1 "$RUNNER_TEMP/qualification")"

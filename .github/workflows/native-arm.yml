@@ -24,3 +24,22 @@ jobs:
             --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m -e AUTOFORGE_EXPORT_TESTS=1 \
             autoforge-worker:local python -m unittest test_production_exports.OfficeRoundTrip
           systemd-analyze verify deploy/a1/*.service deploy/a1/*.timer
+      - name: Verify finite offline scheduling without enabling any timer
+        run: |
+          source "$RUNNER_TEMP/tools/bin/activate"
+          python -m unittest checks.test_compact
+          systemd-analyze verify deploy/compact/*.service deploy/compact/*.timer
+          bash checks/compact-smoke.sh 2>&1 | tee "$RUNNER_TEMP/smoke" || {
+            tail -6 "$RUNNER_TEMP/smoke" | sed 's/^/::error::/'
+            exit 1
+          }
+        shell: bash
+      - name: Check compact kernel limits, native conversions, recovery and loopback TLS
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/tools/bin/activate"
+          python checks/compact.py 2>&1 | tee "$RUNNER_TEMP/compact" || {
+            grep -E 'Error:|Error$|AssertionError|File ".*", line' "$RUNNER_TEMP/compact" | tail -8 | sed 's/^/::error::/'
+            exit 1
+          }
+          echo "::notice title=Compact worker::$(grep '^{"orders":' "$RUNNER_TEMP/compact")"

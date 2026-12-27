@@ -1,5 +1,7 @@
 # AutoForge continuation checkpoint
 
+**Issue #23** — [Fallback decision and qualification](HOSTING-FALLBACK.md), [review PR #24](https://github.com/aygaladima/autoforge/pull/24), base 5d91f05. Frankfurt OCI provisioning remains paused. No primary infrastructure changes. The compact profile is private and synthetic only. Check the latest PR head before approval. No full commercial alternative at verified zero incremental cost. Owner must independently confirm an existing dedicated host, legal rights, budget, backup and monitoring before any persistent rehearsal. All payment and public gates remain closed.
+
 Merged baseline 2885206 incorporates #19, #20 and #21. One maintainer owns the combined deployment. The unified-operations branch aligns acquisition health and recovery, adds read-only Cloud Shell checks and uses a single host procedure in OCI-A1.md. Local private browser rehearsal passed both widths for nine offers. See the PR head for CI evidence. Pending actual OCI quotas, zero-cost estimate, private access, target-host qualification, reboot and independent restore. Commercial release stays locked per ACCEPTANCE.md. Older entries and module checkpoints are historical.
 
 

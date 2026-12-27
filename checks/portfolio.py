@@ -100,6 +100,13 @@ def limits():
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         info = limits()
+        if "--compact" in sys.argv:
+            quota, period = info["cpu"].split()
+            check(quota != "max" and 5*int(quota) == 3*int(period)
+                  and info["memory"] == str(2*2**30) and info["processes"] == "128"
+                  and info["tmp_bytes"] == 256*2**20
+                  and Path("/sys/fs/cgroup/memory.swap.max").read_text().strip() == "0",
+                  "Required compact cgroup limits missing")
         if "--arm64" in sys.argv:
             check(platform.machine() == "aarch64", "Native ARM64 required")
             quota, period = info["cpu"].split()

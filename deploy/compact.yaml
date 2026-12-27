@@ -1,0 +1,18 @@
+# Disposable private qualification on a dedicated 1 CPU / 6 GiB Linux host.
+# Combine only with compose.private.yaml and a fresh project name.
+services:
+  edge:
+    pull_policy: never
+    cpus: 0.10
+    mem_limit: 192m
+    memswap_limit: 192m
+  api:
+    pull_policy: never
+    cpus: 0.20
+    mem_limit: 768m
+    memswap_limit: 768m
+  worker:
+    pull_policy: never
+    cpus: 0.60
+    mem_limit: 2g
+    memswap_limit: 2g

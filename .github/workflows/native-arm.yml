@@ -23,4 +23,8 @@ jobs:
           docker run --rm --network none --read-only --cap-drop ALL --cpus 1.1 --memory 3g --pids-limit 128 \
             --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m -e AUTOFORGE_EXPORT_TESTS=1 \
             autoforge-worker:local python -m unittest test_production_exports.OfficeRoundTrip
+          bash checks/compact-smoke.sh
+          python checks/compact.py
+          python -m unittest checks.test_compact
+          systemd-analyze verify deploy/compact/*.service deploy/compact/*.timer
           systemd-analyze verify deploy/a1/*.service deploy/a1/*.timer

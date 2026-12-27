@@ -122,6 +122,7 @@ python vault.py restore /backup/release.afb /data/rehearsal.db
 The streaming AES-256-GCM archive must authenticate before SQLite opens the recovered database. Outputs must be new paths. Check foreign keys, artifact hashes, bindings and outstanding receipts. Restoration expires leases and grants, clears sessions, disables accounts and pauses the encrypted restore. Verify the owner independently and use python access.py recover LOGIN to set fresh credentials for a disabled account while retaining its original ID and order ownership. Recover customers only after identity checks. Reconcile identities before resuming. Preserve the original volume and matching image pair. For rollback stop writers and switch all services back to the matching previous images and volume together. Reconcile any payments recorded since the snapshot. Store independent encrypted copies off-host and run regular restoration drills. Use maintenance.py purge only with an approved retention cutoff. No automatic destruction or off-site transfer is enabled.
 
 ## Zero-additional-budget hosting
+For the current owner decision see [Issue 23 hosting limits and private fallback](HOSTING-FALLBACK.md). OCI provisioning is paused. The historical options below do not authorize deployment.
 
 |Option|Assessment|
 |---|---|

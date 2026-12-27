@@ -7,10 +7,6 @@ docker run --rm --pull=never --network none --read-only --cap-drop ALL \
   --tmpfs /tmp:rw,noexec,nodev,nosuid,size=32m --tmpfs /data:rw,noexec,nodev,nosuid,uid=10001,size=32m \
   --mount "type=bind,readonly,src=$PWD/checks,dst=/app/checks" \
   autoforge-sandbox:local sh -ec '
-    test "$(cat /sys/fs/cgroup/memory.max)" = 402653184
-    test "$(cat /sys/fs/cgroup/pids.max)" = 64
-    read quota period < /sys/fs/cgroup/cpu.max
-    test "$((quota*10))" = "$period"
     python -m checks.fallback prepare --approve-fixtures
     python -m checks.fallback tick | grep prepared
     python -m checks.fallback tick | grep held

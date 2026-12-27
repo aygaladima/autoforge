@@ -3,6 +3,6 @@ Description=AutoForge bounded synthetic acquisition tick
 After=docker.service
 [Service]
 Type=oneshot
-ExecStart=/opt/autoforge/deploy/compact/run.sh tick
+ExecStart=/bin/bash /opt/autoforge/deploy/compact/run.sh tick
 TimeoutStartSec=180
 UMask=0077

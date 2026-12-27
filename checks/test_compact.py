@@ -58,6 +58,17 @@ class Compact(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 fallback.event(self.root,self.now+300)
 
+    def test_daemon_flag_is_not_proof(self):
+        self.root.mkdir()
+        for name,value in {"cpu.max":"10000 100000", "memory.max":str(384*2**20),
+                          "memory.swap.max":"0","pids.max":"64"}.items():
+            (self.root/name).write_text(value)
+        fallback.limits(self.root)
+        for quota in ["max 100000","400000 100000"]:
+            (self.root/"cpu.max").write_text(quota)
+            with self.assertRaises(PermissionError):
+                fallback.limits(self.root)
+
     def test_limits_and_private_controls(self):
         services=profile(self)
         for role,cpu,mib in [("api",.2,768),("edge",.1,192),("worker",.6,2048)]:

@@ -64,6 +64,15 @@ def event(root, now, stop=False):
         return "prepared"
 
 
+def limits(folder):
+    quota, period = (folder/"cpu.max").read_text().split()
+    if (quota=="max" or int(quota)*10 != int(period)
+            or (folder/"memory.max").read_text().strip() != str(384*2**20)
+            or (folder/"memory.swap.max").read_text().strip() != "0"
+            or (folder/"pids.max").read_text().strip() != "64"):
+        raise PermissionError("Unenforced rehearsal limits")
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command",choices=("prepare","tick","stop"))
@@ -73,6 +82,8 @@ def main():
     if (set(os.listdir("/sys/class/net")) != {"lo"} or any(k.startswith(
             ("ACQUISITION_", "PAYSTACK", "STRIPE", "NGN_", "GROWTH_")) for k in os.environ)):
         raise PermissionError("Use the isolated offline container")
+    if args.command!="stop":
+        limits(Path("/sys/fs/cgroup"))
     root=Path("/data/compact-rehearsal")
     with open(root.parent/"compact.lock","a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)

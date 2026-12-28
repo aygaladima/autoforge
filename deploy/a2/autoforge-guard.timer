@@ -1,0 +1,9 @@
+[Unit]
+Description=Verify independent A2 stop authority and writer heartbeat
+[Timer]
+OnBootSec=15s
+OnCalendar=*-*-* *:*:00,30
+AccuracySec=1s
+Persistent=true
+[Install]
+WantedBy=timers.target

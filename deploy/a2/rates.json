@@ -1,0 +1,17 @@
+{
+  "currency": null,
+  "verified": null,
+  "ocpu": null,
+  "memory_gb": null,
+  "boot_50gb": null,
+  "storage_performance": null,
+  "other_storage": null,
+  "public_ip": null,
+  "transfer": null,
+  "other_network": null,
+  "backup": null,
+  "monitoring": null,
+  "scheduler": null,
+  "tax": null,
+  "other_resources": null
+}

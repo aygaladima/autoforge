@@ -23,7 +23,7 @@ function hostingPanel(owner, data) {
     reason:'Policy',operation:'Operating mode',shape:'Oracle shape',account:'Account',currency:'Hosting currency',balance:'Verified balance',
     reliability:'Billing evidence',billing_age_minutes:'Snapshot age · minutes',hourly:'Estimated per hour',
     daily:'Estimated per day',reserve:'Reserve',remaining_hours:'Trial hours remaining',expires:'Trial expires',
-    exhaustion:'Estimated depletion',shutdown:'Stop by',power:'OCI safeguard',backup:'Encrypted backup',
+    exhaustion:'Estimated depletion',remaining_runtime_minutes:'Minutes until drain',shutdown:'Stop by',power:'OCI safeguard',backup:'Encrypted backup',
     migration:'Migration readiness',security:'Security gate',scheduler:'Offline scheduler',worker:'Production worker',
     disk:'Disk used %',memory:'Memory used %',cpu:'CPU busy %',payments:'Payments'
   })) {

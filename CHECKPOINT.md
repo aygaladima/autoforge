@@ -1,5 +1,9 @@
 # AutoForge continuation checkpoint
 
+## Final A2 enrollment · December 28
+
+Base 1105e5e after merged #26. Follow [the owner checklist](ORACLE-DEPLOYMENT.md). Existing staged A2 and duplicate January 1 stops are owner-reported. No live power or billing verification here. Keep disabled until the inventory, fresh account terms, effective least privilege, independent host, external restore, trusted certificates and explicit approval are established. The signed guard pins the initial billing deadline. No cloud action, paid services or public operations were authorized. Retain existing A1 and AMD64 alternatives.
+
 ## Phase 9 · hosting currency follow-up
 
 PR #25 merged at 27a1559. The controller now accepts one verified EUR or USD currency per hosting account, independently of the USD catalogue. No FX or power authorization. Keep the owner's figures outside Git. A reporting period cannot establish the promotional expiry or a rate. The read-only scheduler checker uses Oracle STOP_RESOURCE and an independent operator can verify STOPPED with bounded GET requests. Follow [OCI-A2-TRIAL.md](OCI-A2-TRIAL.md) for the remaining gates below.

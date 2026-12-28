@@ -1,5 +1,7 @@
 # Hosting fallback decision · Issue 23 · 27 December 2026
 
+**28 December update** — The owner reports an existing promotional A2. Use [the A2 gates](OCI-A2-TRIAL.md) for that host. The following A1 decision is historical.
+
 **Keep OCI A1 primary and paused. No verified full commercial host at $0.** The strongest fallback for private qualification is a dedicated, already operating Linux machine under owner control, with sufficient unused capacity and written permission for the intended use. No such second machine has been confirmed. Use only if power, disk, backups, network, administration and software licences add exactly $0. Otherwise keep the release offline. A test runner or a sleeping laptop cannot provide unattended service.
 
 Frankfurt capacity failed at 2 OCPU / 12 GB across three domains and at 1 / 6 in two. AD-3 throttled the smaller request. No instance was accepted. This is owner-reported evidence from [#23](https://github.com/aygaladima/autoforge/issues/23). Leave the VCN, subnet, gateway, route, security list and Cloud Shell SSH key alone. No capacity polling, provisioning or upgrade. Do not rerun the OCI guide until the owner releases the hold. The handover on January 8, 2027 Africa/Lagos is independent of runtime.

@@ -27,6 +27,9 @@ from core import simulate
 
 
 def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, paystack=None):
+    if trial.managed() and (not restricted or stripe or paystack or
+            any(k.startswith(("PAYSTACK", "NGN_", "STRIPE")) for k in os.environ)):
+        raise PermissionError("A2 requires private mode without payment configuration")
     secrets_set = [v for v in (admin, key, viewer, stripe) if v is not None]
     if len(set(secrets_set)) != len(secrets_set) or any(len(v) < 32 or not v.isascii() for v in secrets_set):
         raise ValueError("Use unique high entropy secrets")

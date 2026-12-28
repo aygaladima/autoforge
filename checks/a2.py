@@ -200,8 +200,12 @@ def decide(c, history, now, power):
     return data
 
 
+def requested():
+    return any(os.path.lexists(BASE/name) for name in ("stopped","requests/stop","shutdown.json"))
+
+
 def pulse(power):
-    if any(os.path.lexists(BASE/name) for name in ("stopped","requests/stop","shutdown.json")):
+    if requested():
         return shutdown("Permanent stop or owner emergency",power)
     try:
         now = int(time.time())
@@ -232,19 +236,19 @@ def pulse(power):
             if run(*COMPOSE,"run","--rm","--no-deps","-T","worker","python","-c",
                    "import os;print(os.path.getsize('/data/state.db')>0)")!="True":
                 raise PermissionError("Missing original database")
-            if time.time() >= data["deadline"]-1800 or os.path.lexists(BASE/"requests/stop"):
+            if time.time() >= data["deadline"]-1800 or requested():
                 raise PermissionError("Stop pending")
             run(*COMPOSE,"up","-d","--force-recreate","--wait","--wait-timeout","90",timeout=120)
         if database("PRAGMA quick_check")!="ok":
             raise RuntimeError("Database check failed")
-        if time.time() >= data["deadline"]-1800 or os.path.lexists(BASE/"requests/stop"):
+        if time.time() >= data["deadline"]-1800 or requested():
             raise PermissionError("Stop pending")
         data.update(worker="Healthy",backup=h.get("backup"))
         publish(data)
         if now-h["copied"]>=12*3600:
             h.update(backup=backup(),copied=now)
         if data["operation"]=="pre-launch" and data["phase"]!="hold":
-            if time.time()-now>100 or os.path.lexists(BASE/"requests/stop"):
+            if time.time()-now>100 or requested():
                 raise RuntimeError("Recheck funding after long operation")
             data["scheduler"]=growth("-m","checks.a2_tick")
             publish(data)
@@ -263,7 +267,7 @@ def main(action):
         history = BASE/"history.json"
         ceiling = trial.load(history)["ceiling"] if history.exists() else None
         print(json.dumps(trial.evaluate(trial.load(ETC/"funding.json"),int(time.time()),ceiling),indent=2))
-        if any(os.path.lexists(BASE/name) for name in ("stopped","requests/stop","shutdown.json")):
+        if requested():
             print("STOPPED latch or emergency request present. No restart.")
         print("OCI power unverified. Persistent launch blocked.")
         return
@@ -274,6 +278,9 @@ def main(action):
         return
     if action not in ("pulse","stop","backup"):
         raise ValueError("Expected inspect, firewall, probe, pulse, backup or stop")
+    if action=="stop" and not os.path.lexists(BASE/"stopped"):
+        # Signal the running pulse before waiting for its exclusive lock.
+        save(BASE/"stopped",dict(reason="Owner stop",at=int(time.time())))
     with (BASE/"lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         if action=="backup":

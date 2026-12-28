@@ -107,6 +107,19 @@ class Operations(unittest.TestCase):
             item.start()
             self.addCleanup(item.stop)
 
+    def test_payment_overlay_rejected_before_transport(self):
+        from app import handler
+        with patch.dict(os.environ,AUTOFORGE_A2="1",PAYSTACK_USD_TEST="confirmed"),self.assertRaises(PermissionError):
+            handler(None,"a"*32,"b"*32,restricted=True)
+
+    def test_prior_shutdown_margin_cannot_be_skipped(self):
+        history=dict(last=NOW,deadline=NOW+1750,verified=NOW,ceiling=NOW+4000)
+        power=Mock()
+        power.armed.return_value=True
+        with self.assertRaises(PermissionError):
+            a2.decide(CONFIG,history,NOW,power)
+        power.armed.assert_not_called()
+
     def test_guard_and_drain(self):
         with patch.dict(os.environ,AUTOFORGE_A2="1"), patch("time.time",return_value=NOW):
             self.assertFalse(trial.allows("claim"))

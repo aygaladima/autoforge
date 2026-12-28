@@ -1,5 +1,5 @@
 """Private drive.file transport. No sharing, listing or deletion operations."""
-import hashlib
+from datetime import datetime, timezone
 import http.client
 import json
 import os
@@ -160,7 +160,8 @@ def upload(api, folder, stamp, key):
                 raise
             time.sleep(1+attempt)
     item.pop("session",None)
-    item["at"] = int(time.time())
+    # Resuming an old transfer must never reset the age of the underlying snapshot.
+    item["at"] = int(datetime.strptime(stamp,"%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).timestamp())
     a2.save(state,item)
     sealed.unlink()
     return item
@@ -182,6 +183,11 @@ def main(action,*args):
     api = Drive(protected(a2.ETC/"drive.json"))
     if action=="check":
         return api.quota(MAX)
+    if action=="verify":
+        latest = protected(a2.BASE/"drive-latest.json")
+        require(api.verified(latest),"Remote backup missing")
+        api.quota(MAX)
+        return
     key = bytes.fromhex((a2.ETC/"backup.key").read_text().strip())
     if action=="restore":
         receipt, output = map(Path,args)

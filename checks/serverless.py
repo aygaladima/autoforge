@@ -53,7 +53,9 @@ def approve(folder, key, output, now):
     c, rates = (trial.load(folder/name) for name in ("funding.json", "rates.json"))
     rows = []
     for page in folder.glob("list-*.json"):
-        group = trial.load(page)["data"] or []
+        evidence = trial.load(page)
+        require(not evidence.get("opc-next-page"), "Incomplete schedule inventory")
+        group = evidence["data"]
         rows.extend(group["items"] if isinstance(group, dict) else group)
     instance = trial.load(folder/"instance.json")["data"]
     schedule = a2_evidence.reconcile(instance, rows, owner["target"], now, STOP+900)

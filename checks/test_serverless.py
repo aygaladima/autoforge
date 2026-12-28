@@ -1,16 +1,17 @@
 """No provider credentials or network required."""
 from contextlib import closing
+import hashlib
 import json
 import os
 from pathlib import Path
 import sqlite3
-import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from checks import a2, a2_enroll, a2_funding, drive, register_copy, serverless as s
+from checks import a2, a2_archive, a2_enroll, a2_funding, drive, register_copy, serverless as s
+from checks import drive_consent
 from checks.test_a2_final import C, INSTANCE, ROW, RATES, SCOPE, NOW
 from growth import engine
 from integration import application
@@ -122,16 +123,26 @@ class Fake(drive.Drive):
                 self.interrupted=True
                 raise TimeoutError()
             self.remote+=body
+            if len(self.remote)<int(headers["Content-Range"].split("/")[-1]):
+                return 308,{"Range":f"bytes=0-{len(self.remote)-1}"},b""
             return 201,{},b""
         if "alt=media" in path:
-            return 200,{},self.remote
+            start,end=map(int,headers["Range"].split("=")[1].split("-"))
+            return 206,{},self.remote[start:end+1]
         if not self.remote or len(self.remote)==32:
             return 404,{},b""
         return 200,{},json.dumps(dict(id="test",size=len(self.remote),trashed=False,
-                            sha256Checksum=s.hashlib.sha256(self.remote).hexdigest())).encode()
+                            sha256Checksum=hashlib.sha256(self.remote).hexdigest())).encode()
 
 
 class Copies(Local):
+    def test_oauth_narrow_scope_and_free_limit(self):
+        config=dict(client_id="demo",client_secret="demo",refresh_token="demo",free_bytes=10**9)
+        with patch.object(drive,"request",return_value=(200,{},b'{"scope":"full"}')),self.assertRaises(PermissionError):
+            drive.Drive(config)
+        with self.assertRaises(PermissionError):
+            drive_consent.consent({},self.root/"drive.json",400*1024**3)
+
     def test_expired_consent_quota_and_redirect(self):
         with patch.object(drive,"request",return_value=(401,{},b"")),self.assertRaises(PermissionError):
             drive.Drive(dict(client_id="demo",client_secret="demo",refresh_token="demo"))
@@ -152,21 +163,30 @@ class Copies(Local):
         snap,register=self.root/(stamp+".afb"),self.root/(stamp+".growth")
         vault.transfer(app,snap,key)
         register_copy.transfer("backup",reg,register,key)
-        with ZipFile(self.root/(stamp+".zip"),"w") as z:
-            z.write(snap,"ledger")
-            z.write(register,"register")
+        if (a2.ROOT/".git").exists():
+            a2_archive.package(self.root,stamp,a2.run("git","rev-parse","HEAD"))
+        else:
+            with ZipFile(self.root/(stamp+".zip"),"w") as z:
+                for part in (snap,register):
+                    z.write(part,"encrypted/"+part.name)
         api=Fake()
         with patch("time.sleep"):
             item=drive.upload(api,self.root,stamp,key)
         self.assertEqual(item,drive.upload(api,self.root,stamp,key))
+        self.assertEqual(item["at"],trial.instant("2026-12-28T12:00:00Z"))
         self.assertEqual(api.created,1)
         self.assertTrue(api.interrupted)
-        self.assertNotIn(b"ledger",api.remote)
+        self.assertEqual(api.remote[:4],b"AFB1")
         path=self.root/"recovered.zip"
         drive.restore(api,item,path,key)
         with ZipFile(path) as z:
-            snap.write_bytes(z.read("ledger"))
-            register.write_bytes(z.read("register"))
+            for part in (snap,register):
+                part.write_bytes(z.read("encrypted/"+part.name))
+            if (a2.ROOT/".git").exists():
+                self.assertEqual(z.read("REVISION").decode().strip(),a2.run("git","rev-parse","HEAD"))
+                for line in z.read("MIGRATION.sha256").decode().splitlines():
+                    expected,name=line.split("  ",1)
+                    self.assertEqual(hashlib.sha256(z.read(name)).hexdigest(),expected)
         self.assertTrue(vault.verify(snap,key)["paused"])
         register_copy.transfer("restore",self.root/"copy",register,key)
         with closing(sqlite3.connect(self.root/"copy")) as db:

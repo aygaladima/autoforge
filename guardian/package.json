@@ -1,0 +1,6 @@
+{
+  "name": "autoforge-guardian-checks",
+  "private": true,
+  "scripts": {"test": "node test.mjs"},
+  "devDependencies": {"miniflare": "5.20261217.1", "wrangler": "4.177.0"}
+}

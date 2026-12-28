@@ -61,9 +61,23 @@ try {
   const req=new Request("https://local/pulse",{method:"POST",body:pulse(renewal)})
   req.headers.set("content-length",String((await req.clone().text()).length))
   await assert.rejects(receive(req,{...bindings,DB:{prepare(){throw Error("quota")}}},now),/quota/)
+  await db.prepare("UPDATE guard SET cron=?").bind(now-241).run()
+  await check(pulse(renewal),403)
+  await tick(db,now)
+  await check(pulse(renewal),200)
   await tick(db,now+300)
   assert.equal(await db.prepare("SELECT reason FROM guard").first("reason"),"heartbeat")
   await check(pulse(renewal),403)
+  // Isolated failure fixtures. Production never resets a suspension.
+  for(const [column,value,reason] of [["deadline",now+1800,"funding"],["backup",now-86400,"backup"]]){
+    await db.prepare("UPDATE guard SET stopped=0,cron=?,deadline=?,backup=?").bind(now,now+4000,now).run()
+    await db.prepare("UPDATE guard SET "+column+"=?").bind(value).run()
+    await tick(db,now)
+    assert.equal(await db.prepare("SELECT reason FROM guard").first("reason"),reason)
+  }
+  await db.prepare("UPDATE guard SET stopped=0").run()
+  await check(pulse(auth,{mode:"stop"}),204)
+  assert.equal(await db.prepare("SELECT reason FROM guard").first("reason"),"host stop")
   await tick(db,now+700000)
   assert.equal(await db.prepare("SELECT count(*) AS n FROM events").first("n"),0)
   console.log("PASS workerd + D1, signatures, replay after restart, renewal, quota, shutdown and retention")

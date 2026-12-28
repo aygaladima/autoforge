@@ -34,7 +34,7 @@ export async function receive(request,env,now) {
           a.currency==="EUR" && a.unupgraded===true && a.stop===STOP && hash(a.snapshot) &&
           [a.verified,a.deadline,m.backup].every(Number.isSafeInteger) &&
           a.verified<=now && a.deadline<=Math.min(STOP,a.verified+86400) &&
-          now+1800<a.deadline && m.backup<=now && m.backup>now-86400 && hash(m.digest))
+          now+1800<a.deadline && m.backup<=now && m.backup>now-86400+120 && hash(m.digest))
   // One conditional write, including audit triggers. Reject stale state even if Cron missed a run.
   const r=await env.DB.prepare(`UPDATE guard SET seq=?,seen=?,approved=?,deadline=?,snapshot=?,
       backup=?,digest=?,reason='private trial'

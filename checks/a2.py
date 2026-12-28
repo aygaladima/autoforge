@@ -153,7 +153,8 @@ def backup():
     growth("/run/copy.py","backup",stamp+".growth",backup=True)
     revision = run("git","rev-parse","HEAD")
     from checks import a2_enroll, a2_archive
-    if a2_enroll.cloud():
+    if a2_enroll.cloud() or ((BASE/"history.json").exists() and
+                             trial.load(BASE/"history.json").get("guardian")=="serverless"):
         a2_archive.package(BASE/"packages",stamp,revision,folder)
         a2_enroll.drive("upload",stamp)
     else:
@@ -217,13 +218,13 @@ def decide(c, history, now, power):
     if history.get("guardian")=="serverless":
         from checks import serverless
         power.bundle=serverless.load(history["identity"],now)
-        require_same = serverless.digest(power.bundle)==history["snapshot"]
-        if c!=power.bundle["funding"] or (not require_same and trial.instant(c["verified"])<=history["verified"]):
+        unchanged = serverless.digest(power.bundle)==history["snapshot"]
+        if c!=power.bundle["funding"] or (not unchanged and trial.instant(c["verified"])<=history["verified"]):
             raise PermissionError("Stale or conflicting approval")
-        a2_funding_history = dict(history)
-        if not require_same:
-            a2_funding_history.pop("guard_deadline",None)
-        data=funded_snapshot(c,a2_funding_history,now)
+        limits = dict(history)
+        if not unchanged:
+            limits.pop("guard_deadline",None)
+        data=funded_snapshot(c,limits,now)
     else:
         data = funded_snapshot(c,history,now)
     if data["phase"] == "stop":
@@ -286,10 +287,16 @@ def pulse(power):
         publish(data)
         if not 0<=now-h["copied"]<24*3600:
             raise PermissionError("Recovery evidence stale")
+        if h.get("guardian")=="serverless" and now-h.get("drive_checked",0)>=3600:
+            from checks.a2_enroll import drive
+            drive("verify")
+            h["drive_checked"]=now
         if now-h["copied"]>=12*3600:
             if len(list((BASE/"packages").glob("*.zip")))>=13 or len(list((BASE/"backups").glob("*.afb")))>=17:
                 raise PermissionError("Retention threshold. Reserve space for final snapshot")
             h.update(backup=backup(),copied=now)
+        if time.time() >= data.get("permit_until",float("inf")):
+            raise PermissionError("Guardian receipt expired during supervision")
         if data["operation"]=="pre-launch" and data["phase"]!="hold":
             if time.time()-now>100 or requested():
                 raise RuntimeError("Recheck funding after long operation")

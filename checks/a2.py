@@ -152,7 +152,13 @@ def backup():
     run(*cmd,"verify",target,timeout=90)
     growth("/run/copy.py","backup",stamp+".growth",backup=True)
     revision = run("git","rev-parse","HEAD")
-    run(sys.executable,"-m","checks.a2_archive",str(folder),stamp,revision,str(REMOTE),timeout=120)
+    from checks import a2_enroll, a2_archive
+    if a2_enroll.cloud() or ((BASE/"history.json").exists() and
+                             trial.load(BASE/"history.json").get("guardian")=="serverless"):
+        a2_archive.package(BASE/"packages",stamp,revision,folder)
+        a2_enroll.drive("upload",stamp)
+    else:
+        run(sys.executable,"-m","checks.a2_archive",str(folder),stamp,revision,str(REMOTE),timeout=120)
     return stamp
 
 
@@ -209,11 +215,25 @@ def funded_snapshot(c, history, now):
 def decide(c, history, now, power):
     if now < history["last"] or now >= history["deadline"] - 1800:
         raise PermissionError("Clock regression or prior authorization expired")
-    data = funded_snapshot(c,history,now)
+    if history.get("guardian")=="serverless":
+        from checks import serverless
+        power.bundle=serverless.load(history["identity"],now)
+        unchanged = serverless.digest(power.bundle)==history["snapshot"]
+        if c!=power.bundle["funding"] or (not unchanged and trial.instant(c["verified"])<=history["verified"]):
+            raise PermissionError("Stale or conflicting approval")
+        limits = dict(history)
+        if not unchanged:
+            limits.pop("guard_deadline",None)
+        data=funded_snapshot(c,limits,now)
+    else:
+        data = funded_snapshot(c,history,now)
     if data["phase"] == "stop":
         raise PermissionError(data["reason"])
     if data["verified"] < history["verified"] or power.armed(data["deadline"]) is not True:
         raise PermissionError("Snapshot rollback or unverified OCI safeguard")
+    if history.get("guardian")=="serverless":
+        history["snapshot"]=serverless.digest(power.bundle)
+        data["permit_until"]=power.until
     return data
 
 
@@ -235,7 +255,7 @@ def pulse(power):
         from checks.a2_enroll import verify_runtime
         c = verify_runtime(h)
         data = decide(c,h,now,power)
-        if not REMOTE.is_mount() or REMOTE.stat().st_dev == BASE.stat().st_dev:
+        if h.get("guardian")!="serverless" and (not REMOTE.is_mount() or REMOTE.stat().st_dev == BASE.stat().st_dev):
             raise PermissionError("Missing independent recovery mount")
         h["guard_deadline"]=data["deadline"]
         data.update(resources(BASE),power="Signed external heartbeat",security="Private",scheduler="Suspended")
@@ -256,21 +276,27 @@ def pulse(power):
             if run(*COMPOSE,"run","--rm","--no-deps","-T","worker","python","-c",
                    "import os;print(os.path.getsize('/data/state.db')>0)")!="True":
                 raise PermissionError("Missing original database")
-            if time.time() >= data["deadline"]-1800 or requested():
+            if time.time() >= min(data["deadline"]-1800,data.get("permit_until",float("inf"))) or requested():
                 raise PermissionError("Stop pending")
             run(*COMPOSE,"up","-d","--force-recreate","--wait","--wait-timeout","90",timeout=120)
         if database("PRAGMA quick_check")!="ok":
             raise RuntimeError("Database check failed")
-        if time.time() >= data["deadline"]-1800 or requested():
+        if time.time() >= min(data["deadline"]-1800,data.get("permit_until",float("inf"))) or requested():
             raise PermissionError("Stop pending")
         data.update(worker="Healthy",backup=h.get("backup"))
         publish(data)
         if not 0<=now-h["copied"]<24*3600:
             raise PermissionError("Recovery evidence stale")
+        if h.get("guardian")=="serverless" and now-h.get("drive_checked",0)>=3600:
+            from checks.a2_enroll import drive
+            drive("verify")
+            h["drive_checked"]=now
         if now-h["copied"]>=12*3600:
             if len(list((BASE/"packages").glob("*.zip")))>=13 or len(list((BASE/"backups").glob("*.afb")))>=17:
                 raise PermissionError("Retention threshold. Reserve space for final snapshot")
             h.update(backup=backup(),copied=now)
+        if time.time() >= data.get("permit_until",float("inf")):
+            raise PermissionError("Guardian receipt expired during supervision")
         if data["operation"]=="pre-launch" and data["phase"]!="hold":
             if time.time()-now>100 or requested():
                 raise RuntimeError("Recheck funding after long operation")
@@ -290,6 +316,17 @@ def main(action):
     from checks import a2_enroll
     if action=="preflight":
         return a2_enroll.preflight_host(sys.argv[2])
+    if action in ("inspect","funding") and a2_enroll.cloud():
+        c,data=a2_enroll.funding(int(time.time()))
+        if (BASE/"history.json").exists():
+            from checks.a2_funding import continuity
+            h=a2_enroll.protected(BASE/"history.json")
+            continuity(c,h)
+            if requested() or time.time()>=h["deadline"]-1800:
+                raise PermissionError("Prior authorization closed")
+        print(json.dumps(data,indent=2))
+        print("Evidence only. Verify remote permit and D1 status separately.")
+        return
     if action=="inspect":
         history = BASE/"history.json"
         prior = trial.load(history) if history.exists() else None
@@ -327,7 +364,7 @@ def main(action):
             return
         try:
             history = a2_enroll.protected(BASE/"history.json")
-            power = a2_enroll.Remote(history["identity"])
+            power = a2_enroll.power_for(history)
         except (OSError,ValueError,KeyError,TypeError):
             power = Blocked()
         if not (pulse(power) if action=="pulse" else shutdown("Owner stop",power)):

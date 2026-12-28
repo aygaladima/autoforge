@@ -1,5 +1,7 @@
 # Hosting funding and costs
 
+For the optional signed EUR trial, follow the [serverless owner procedure](ORACLE-DEPLOYMENT.md#serverless-trial--owner-procedure). The second host, POSIX copy, fixed initial permit and power drill below apply only to the original strict Linux mode.
+
 The owner reports an unupgraded EUR promotional tenancy. Keep the existing disabled worksheet. Previous observations and a monthly reporting range are historical. A date without time and zone cannot establish the trial cutoff. Never enter an estimate of remaining balance as confirmed credit. The storefront and all nine offers stay in USD. No foreign exchange is performed.
 
 Check **Billing & Cost Management**, the promotion/credit balance and expiration shown on the account, subscription type and any welcome or extension notices. Use authoritative provider dates with timezone, never an instance date. Compare Cost Analysis across **all** regions and compartments and the latest usage export with the trial balance. Include rate changes, any taxes, pending usage, storage performance units, reserved capacity, IPs, network egress, backups, object storage, monitoring and other services. Check eligible compute and memory rates separately and sum them for this VM. Ask Oracle through existing free support if scope, currency, usage lag, expiration or upgrade status is unclear. Do not authorize paid support. Never assume a budget alert is a spending cap.

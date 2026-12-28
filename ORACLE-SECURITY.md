@@ -1,5 +1,7 @@
 # Independent shutdown and security
 
+For the optional signed EUR trial, follow the [serverless owner procedure](ORACLE-DEPLOYMENT.md#serverless-trial--owner-procedure). The second host, POSIX copy, fixed initial permit and power drill below apply only to the original strict Linux mode.
+
 ## Independent power safety is a prerequisite
 
 The six vendor pages below returned HTTP 403 from this research environment. Oracle's [CLI compute source](https://github.com/oracle/oci-cli/blob/a7f73eaa2035f6bffa01388e5d7674f7c946cb32/services/core/src/oci_cli_compute/generated/compute_cli.py) and CLI 3.99.1 distinguish immediate STOP from OS-assisted SOFTSTOP (up to 15 minutes). Oracle's [schedule resource](https://github.com/oracle/terraform-provider-oci/blob/97913b559673c7908bed8bf20d55b83dc8703b65/website/docs/r/resource_scheduler_schedule.html.markdown) and [schedule output](https://github.com/oracle/terraform-provider-oci/blob/97913b559673c7908bed8bf20d55b83dc8703b65/website/docs/d/resource_scheduler_schedule.html.markdown) describe UTC scheduling, static targets, filters, recurrence and next-run evidence. These sources do not establish free eligibility, exact effective permissions, successful scheduling or stopped A2 billing.

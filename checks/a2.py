@@ -189,10 +189,17 @@ def shutdown(reason, power):
     return bool(stopped and not errors and final.exists() and not trial.load(final)["errors"])
 
 
+def funded_snapshot(c, history, now):
+    data = trial.evaluate(c, now, history["ceiling"] if history is not None else None)
+    if history is not None and "currency" in data and data["currency"] != history.get("currency"):
+        raise PermissionError("Funding currency changed or unbound. Require owner review")
+    return data
+
+
 def decide(c, history, now, power):
     if now < history["last"] or now >= history["deadline"] - 1800:
         raise PermissionError("Clock regression or prior authorization expired")
-    data = trial.evaluate(c,now,history["ceiling"])
+    data = funded_snapshot(c,history,now)
     if data["phase"] == "stop":
         raise PermissionError(data["reason"])
     if data["verified"] < history["verified"] or power.armed(data["deadline"]) is not True:
@@ -219,7 +226,7 @@ def pulse(power):
         if not REMOTE.is_mount() or REMOTE.stat().st_dev == BASE.stat().st_dev:
             raise PermissionError("Missing independent recovery mount")
         data.update(resources(BASE),power="Verified",security="Private",scheduler="Suspended")
-        h.update(last=now,**{k:data[k] for k in ("deadline","ceiling","verified")})
+        h.update(last=now,**{k:data[k] for k in ("deadline","ceiling","verified","currency")})
         save(state,h)
         rows = run(*COMPOSE,"ps","--format","json")
         healthy = {r["Service"] for r in map(json.loads,rows.splitlines())
@@ -265,8 +272,8 @@ def main(action):
     os.environ.update(FORGE_SECRETS=str(ETC),A2_ROOT=str(BASE))
     if action=="inspect":
         history = BASE/"history.json"
-        ceiling = trial.load(history)["ceiling"] if history.exists() else None
-        print(json.dumps(trial.evaluate(trial.load(ETC/"funding.json"),int(time.time()),ceiling),indent=2))
+        prior = trial.load(history) if history.exists() else None
+        print(json.dumps(funded_snapshot(trial.load(ETC/"funding.json"),prior,int(time.time())),indent=2))
         if requested():
             print("STOPPED latch or emergency request present. No restart.")
         print("OCI power unverified. Persistent launch blocked.")

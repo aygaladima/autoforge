@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 HOUR = 3600
 DAY = 24 * HOUR
+CURRENCIES = ("EUR", "USD")
 SHAPE = "VM.Standard.A2.Flex"
 STATUS = Path("/run/trial/status.json")
 STOP = Path("/run/requests/stop")
@@ -41,7 +42,7 @@ def lagos(epoch):
 
 def amount(value):
     if not isinstance(value, str) or not re.fullmatch(r"(0|[1-9]\d{0,7})(\.\d{1,8})?", value):
-        raise ValueError("Confirm each USD amount as an unsigned decimal string")
+        raise ValueError("Confirm each hosting amount as an unsigned decimal string")
     return Decimal(value)
 
 
@@ -51,7 +52,7 @@ def evaluate(c, now, ceiling=None):
         return dict(funding=c["funding"], phase="stop", reason="No A2 runtime permission")
     if (set(c) != FIELDS or c["funding"] != "oci-trial" or c["shape"] != SHAPE
             or c["operation"] not in ("private", "pre-launch") or c["account"] != "trial-not-upgraded"
-            or c["currency"] != "USD" or c["inventory_complete"] is not True):
+            or c["currency"] not in CURRENCIES or c["inventory_complete"] is not True):
         raise ValueError("Unverified trial account, inventory or configuration")
     start, end, seen, auth, stop = (instant(c[k]) for k in
                                    ("activated", "expires", "verified", "authorized_until", "stop_by"))
@@ -62,6 +63,7 @@ def evaluate(c, now, ceiling=None):
     if checked is not None and not start <= checked <= now:
         raise ValueError("Invalid recovery verification")
     ready = checked is not None and now - checked < DAY
+    # One unit for the whole snapshot. No per-line currency overrides or FX.
     balance, pending, reserve, compute, storage, network, other = (amount(c[k]) for k in
         ("balance", "unposted", "reserve", "compute_hour", "storage_hour", "network_hour", "other_hour"))
     if not compute or not reserve:
@@ -91,11 +93,11 @@ def evaluate(c, now, ceiling=None):
             reason = "Missing recent independent restore"
         elif usable <= reserve:
             reason = "Insufficient reserve"
-    def usd(value):
+    def money(value):
         return str(value.quantize(Decimal(".00000001"), rounding=ROUND_CEILING))
-    return dict(funding=c["funding"], operation=c["operation"], shape=SHAPE, account=c["account"],
-                phase=phase, reason=reason, balance=c["balance"], hourly=usd(rate), daily=usd(rate*24),
-                reserve=usd(reserve), expires=lagos(end), remaining_hours=max(0,(end-now)//HOUR),
+    return dict(currency=c["currency"], funding=c["funding"], operation=c["operation"], shape=SHAPE, account=c["account"],
+                phase=phase, reason=reason, balance=c["balance"], hourly=money(rate), daily=money(rate*24),
+                reserve=money(reserve), expires=lagos(end), remaining_hours=max(0,(end-now)//HOUR),
                 exhaustion=lagos(exhaustion) if exhaustion <= end else "Beyond trial estimate",
                 verified=seen, billing_age_minutes=age//60, reliability="Stale" if age>=DAY else "Manual estimate",
                 ceiling=cap, deadline=deadline, shutdown=lagos(deadline), migration="Restore attested" if ready else "Unverified")

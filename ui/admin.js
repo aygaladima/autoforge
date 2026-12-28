@@ -15,17 +15,24 @@ function hostingPanel(owner, data) {
   const facts=el('hostingFacts')
   facts.replaceChildren()
   if(!owner || !data)return
+  const unit=['EUR','USD'].includes(data.currency)?data.currency:null
   const state=el('funding')
   state.textContent=(data.funding??'Unknown')+' · '+(data.phase??'Unknown')
   state.className=data.phase==='run'?'ok':['warning','hold','unknown'].includes(data.phase)?'warn':'danger'
   for(const [key,label] of Object.entries({
-    reason:'Policy',operation:'Operating mode',shape:'Oracle shape',account:'Account',balance:'Verified snapshot · USD',
-    reliability:'Billing evidence',billing_age_minutes:'Snapshot age · minutes',hourly:'Estimated USD/hour',
-    daily:'Estimated USD/day',reserve:'Reserve · USD',remaining_hours:'Trial hours remaining',expires:'Trial expires',
+    reason:'Policy',operation:'Operating mode',shape:'Oracle shape',account:'Account',currency:'Hosting currency',balance:'Verified balance',
+    reliability:'Billing evidence',billing_age_minutes:'Snapshot age · minutes',hourly:'Estimated per hour',
+    daily:'Estimated per day',reserve:'Reserve',remaining_hours:'Trial hours remaining',expires:'Trial expires',
     exhaustion:'Estimated depletion',shutdown:'Stop by',power:'OCI safeguard',backup:'Encrypted backup',
     migration:'Migration readiness',security:'Security gate',scheduler:'Offline scheduler',worker:'Production worker',
     disk:'Disk used %',memory:'Memory used %',cpu:'CPU busy %',payments:'Payments'
-  })) facts.append(node('dt',label),node('dd',data[key]??'Unknown'))
+  })) {
+    let value=data[key]
+    if(['balance','hourly','daily','reserve'].includes(key)){
+      value=unit && value!=null ? unit+' '+value : null
+    }
+    facts.append(node('dt',label),node('dd',value??'Unknown'))
+  }
   el('stopHost').hidden=data.funding!=='oci-trial'
   el('stopHost').onclick=async()=>{
     if(!confirm('Pause, revoke sessions and request permanent application shutdown? Check Oracle separately.'))return

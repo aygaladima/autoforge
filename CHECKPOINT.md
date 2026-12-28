@@ -1,5 +1,9 @@
 # AutoForge continuation checkpoint
 
+## Phase 9 · hosting currency follow-up
+
+PR #25 merged at 27a1559. The controller now accepts one verified EUR or USD currency per hosting account, independently of the USD catalogue. No FX or power authorization. Keep the owner's figures outside Git. A reporting period cannot establish the promotional expiry or a rate. The read-only scheduler checker uses Oracle STOP_RESOURCE and an independent operator can verify STOPPED with bounded GET requests. Follow [OCI-A2-TRIAL.md](OCI-A2-TRIAL.md) for the remaining gates below.
+
 ## Phase 9 · 28 December 2026
 
 [PR #25](https://github.com/aygaladima/autoforge/pull/25) on oci-a2-trial-deployment starts at merged #24 (c74de083422be5a44d209e527285ec1a86291fb3). Follow [OCI-A2-TRIAL.md](OCI-A2-TRIAL.md) for the existing Frankfurt A2 only. Prior A1 and AMD64 paths remain separate. The owner reports a provisioned host. No cloud changes, secrets, provider calls, public operations or spending were made here.

@@ -37,6 +37,8 @@ Compare the full SHA256 fingerprint out of band to the SSH client prompt and exi
 
 The six vendor pages below returned HTTP 403 from this research environment. Oracle's [CLI compute source](https://github.com/oracle/oci-cli/blob/a7f73eaa2035f6bffa01388e5d7674f7c946cb32/services/core/src/oci_cli_compute/generated/compute_cli.py) and CLI 3.99.1 distinguish immediate STOP from OS-assisted SOFTSTOP (up to 15 minutes). Oracle's [schedule resource](https://github.com/oracle/terraform-provider-oci/blob/97913b559673c7908bed8bf20d55b83dc8703b65/website/docs/r/resource_scheduler_schedule.html.markdown) and [schedule output](https://github.com/oracle/terraform-provider-oci/blob/97913b559673c7908bed8bf20d55b83dc8703b65/website/docs/d/resource_scheduler_schedule.html.markdown) describe UTC scheduling, static targets, filters, recurrence and next-run evidence. These sources do not establish free eligibility, exact effective permissions, successful scheduling or stopped A2 billing.
 
+Oracle's [Python SDK schedule model](https://github.com/oracle/oci-python-sdk/blob/fd09bc92051d7fbe9e34c5fec6650c7fd91ec90e/src/oci/resource_scheduler/models/schedule.py) and CLI 3.99.1 identify the scheduler action as `STOP_RESOURCE`. The CLI schedule record uses `lifecycle-state`. The offline check requires an active UTC schedule, one exact static target, no parameters or filters, and a bounded window containing the next execution and ending by the deadline. Review the recurrence separately. Compute power actions use a different API.
+
 - [Free FAQ](https://www.oracle.com/cloud/free/faq/) and [Free Tier](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm)
 - [Stopped billing by resource](https://docs.oracle.com/en-us/iaas/Content/Compute/Tasks/resource-billing-stopped-instances.htm) and [start and stop](https://docs.oracle.com/en-us/iaas/Content/Compute/Tasks/howto-start-stop-instance.htm)
 - [Resource Scheduler](https://docs.oracle.com/en-us/iaas/Content/resource-scheduler/home.htm) and [budgets](https://docs.oracle.com/en-us/iaas/Content/Billing/Concepts/budgetsoverview.htm)
@@ -104,17 +106,21 @@ sudo python3 -B -m checks.a2 inspect
 
 ## 4 · Funding worksheet
 
-Keep the template disabled until evidence exists. Missing facts stay null. Use a root-only file, with no OCIDs, personal data or secrets. For a **calculation only**, set funding to `oci-trial`, account to `trial-not-upgraded` only after verification, currency to USD and inventory_complete to true only after inventory. Operation is private or pre-launch (offline editorial work only). The shape is fixed. Disabled, migration-only, private-linux, oci-always-free and aws-trial grant no A2 runtime. A1 retains [its own policy](OCI-A1.md). AWS has no authorized deployment.
+Keep the template disabled until evidence exists. Missing facts stay null. Use a root-only file, with no OCIDs, personal data or secrets. For a **calculation only**, set funding to `oci-trial`, account to `trial-not-upgraded` only after verification, currency to the verified hosting unit (`EUR` or `USD`) and inventory_complete to true only after inventory. Operation is private or pre-launch (offline editorial work only). The shape is fixed. Disabled, migration-only, private-linux, oci-always-free and aws-trial grant no A2 runtime. A1 retains [its own policy](OCI-A1.md). AWS has no authorized deployment.
 
 |Owner field|Evidence or unit|
 |---|---|
 |activated, expires|Actual promotion start and end, in UTC YYYY-MM-DDTHH:MM:SSZ|
 |verified|Oldest reliable billing snapshot time across the inventory, never the time of copying stale data|
 |authorized_until, stop_by|Owner funding authorization end and independent STOP completion ceiling, both UTC within the promotion|
-|balance|Confirmed remaining promotional USD at verified|
-|compute_hour, storage_hour, network_hour, other_hour|Upper-bound USD per hour including all shared usage. Enter an explicit zero only if confirmed. If no defensible bound exists leave disabled.|
-|unposted, reserve|Additional outstanding exposure and positive cash-equivalent promotional safety margin in USD|
+|balance|Confirmed remaining promotional credits at verified|
+|compute_hour, storage_hour, network_hour, other_hour|Upper-bound hosting costs per hour including all shared usage. Enter an explicit zero only if confirmed. If no defensible bound exists leave disabled.|
+|unposted, reserve|Additional outstanding exposure and positive cash-equivalent promotional safety margin in the hosting currency|
 |recovery_checked|UTC time of last independent restore drill or null|
+
+One currency applies to the entire snapshot, including balance, compute, storage, network, other usage, outstanding costs, reserve and hourly and daily estimates. Verify every line in that unit before attesting to a complete inventory. If a rate is quoted only in another currency, leave funding disabled until Oracle confirms a same-unit rate. The controller rejects currency overrides and annotated amounts. It cannot detect an incorrectly labeled bare number. Keep accounts separate. The enrolled history must pin the same currency. An absent or changed binding requires reviewed re-enrollment. Never edit history to bypass this check. Storefront products and payments remain USD.
+
+A displayed usage period is a reporting range. Leave activation, expiration, verification time, account type and rates unknown until independently confirmed. Never extrapolate hourly rates from a partial balance change.
 
 All amounts are quoted plain nonnegative decimal strings with up to eight decimal places. No currency conversion. Round costs upward and balance downward. Refresh sooner than 23½ hours, immediately on changes. Never advance verified without new evidence. Inspect shows the hypothetical calculation, with WAT dates, UTC epoch seconds and a separate power denial. Inspect cannot restart services.
 
@@ -220,6 +226,13 @@ oci compute instance action --region "$REGION" --instance-id "$ID" --action SOFT
 
 ```bash
 oci compute instance get --region "$REGION" --instance-id "$ID" --query 'data."lifecycle-state"' --raw-output
+```
+
+After separate authorization, an independent operator on a trusted machine with the reviewed source and an existing read-only OCI CLI session can run the following instead of repeating manual queries. Use Python 3.11 or newer. Keep all CLI credentials off the VM. The observer only issues instance GET requests, up to three attempts with a ten-second timeout each. It checks the exact Frankfurt OCID, AD, name, A2 configuration and lifecycle. A failure or non-STOPPED result requires immediate manual review. Do not schedule this command on the target.
+
+```bash
+read -r -p 'Independently verified Frankfurt instance OCID: ' ID
+python3 -m checks.a2_evidence --observe "$ID"
 ```
 
 **Migration.** A supervised pulse requests paired backups every 12 hours and again at shutdown. Each vault archive covers the ledger, immutable requirements, job states and artifact bytes. The separate register includes consent and suppressions. The packager combines authenticated ciphertext with the exact Git tree, revision, locks, Dockerfiles, catalogue, units, this checklist and internal SHA-256 manifest. The source itself is readable. No keys, raw databases or runtime images are included. Protect the entire package. Retain a separately authenticated hash. A different mount alone does not prove independence. Verify /mnt/autoforge-recovery is pre-authorized, encrypted, outside the tenancy failure domain and free, and rotate old copies only after proving restoration. Missing mount blocks persistent operation. The standalone backup command below attempts a local package before the transfer.

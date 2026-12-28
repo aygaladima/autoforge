@@ -41,19 +41,78 @@ class Funding(unittest.TestCase):
         self.assertEqual(self.check(balance="12.30")["deadline"],NOW+10*3600)
         self.assertEqual(self.check(balance="12.30",other_hour="0.1")["phase"],"stop")
 
+    def test_same_safety_limits_in_both_units(self):
+        for values in ({}, {"balance":"12.30"}, {"balance":"10.80"},
+                       {"network_hour":"0.01234567","unposted":"5","storage_hour":"0.05"}):
+            eur=self.check(currency="EUR",**values)
+            usd=self.check(currency="USD",**values)
+            self.assertEqual(usd["currency"],"USD")
+            self.assertEqual(eur,usd | {"currency":"EUR"})
+        self.assertEqual(self.check(currency="EUR",balance="123.45")["balance"],"123.45")
+        for key in ("balance","unposted","reserve","compute_hour","storage_hour","network_hour","other_hour"):
+            for mixed in ({key:"USD 0.1"},{key:{"amount":"1","currency":"USD"}},{key+"_currency":"USD"}):
+                with self.subTest(key=key),self.assertRaises(ValueError):
+                    self.check(currency="EUR",**mixed)
+        for unknown in (None,"eur","GBP","EUR/USD",""):
+            with self.assertRaises(ValueError):
+                self.check(currency=unknown)
+
+    def test_no_cross_currency_restart(self):
+        power=Mock()
+        power.armed.return_value=True
+        h=dict(last=NOW,deadline=NOW+86400,verified=NOW,ceiling=NOW+4000)
+        for unit,other in (("EUR","USD"),("USD","EUR")):
+            config=CONFIG | {"currency":unit}
+            for prior in (h,h | {"currency":other}):
+                with self.assertRaises(PermissionError):
+                    a2.decide(config,prior,NOW,power)
+            self.assertEqual(a2.decide(config,h | {"currency":unit},NOW,power)["deadline"],NOW+4000)
+            for invalid in ({"expires":None},{"account":None},{"compute_hour":None}):
+                with self.assertRaises(ValueError):
+                    trial.evaluate(config | invalid,NOW)
+            self.assertEqual(trial.evaluate(config,NOW+trial.DAY)["phase"],"stop")
+
     def test_single_target_evidence_is_read_only(self):
         target="ocid1.instance.oc1.eu-frankfurt-1.fixture"
         instance={"shape-config":{"ocpus":1,"memory-in-gbs":8},"shape":trial.SHAPE,
                   "id":target,"availability-domain":"fixture-AD-1","display-name":"autoforge-production",
                   "lifecycle-state":"STOPPED"}
-        schedule={"resources":[{"id":target}],"action":"STOP","state":"ACTIVE","local-time-zone":"UTC",
+        schedule={"resources":[{"id":target}],"action":"STOP_RESOURCE","lifecycle-state":"ACTIVE","local-time-zone":"UTC",
+                  "time-starts":"2026-12-28T12:30:00Z","time-ends":"2026-12-28T13:05:00Z",
                   "resource-filters":None,"time-next-run":"2026-12-28T13:00:00Z"}
         for data in (schedule,None):
             self.assertTrue(a2_evidence.check(instance,data,target,NOW,NOW+5000))
-        for bad in ({"action":"START"},{"resources":[{"id":target}]*2},{"resource-filters":[{}]},
+        for bad in ({"action":"START"},{"action":"STOP"},{"action":"START_RESOURCE"},
+                    {"last-run-status":"FAILED"},{"lifecycle-state":"INACTIVE"},
+                    {"time-ends":None},{"time-ends":"2026-12-28T15:00:00Z"},
+                    {"time-next-run":"2026-12-28T13:00:00"},{"resources":[{"id":target,"parameters":[{}]}]},
+                    {"resources":[{"id":target}]*2},{"resource-filters":[{}]},
                     {"time-next-run":"2026-12-28T14:00:00Z"}):
             with self.assertRaises(ValueError):
                 a2_evidence.check(instance,schedule|bad,target,NOW,NOW+5000)
+
+    def test_independent_reader_is_bounded_and_read_only(self):
+        target="ocid1.instance.oc1.eu-frankfurt-1.fixture"
+        def result(state, identifier=target):
+            return Mock(stdout=json.dumps({"data":{"shape-config":{"ocpus":1,"memory-in-gbs":8},
+                "shape":trial.SHAPE,"id":identifier,"availability-domain":"fixture-AD-1",
+                "display-name":"autoforge-production","lifecycle-state":state}}))
+        wait=Mock()
+        with patch.object(a2_evidence.subprocess,"run",side_effect=[result("STOPPING"),result("STOPPED")]) as run:
+            self.assertIn("Observed STOPPED",a2_evidence.observe(target,wait))
+            for call in run.call_args_list:
+                self.assertEqual(call.args[0][:4],["oci","compute","instance","get"])
+                self.assertIn(target,call.args[0])
+                self.assertEqual(call.kwargs["timeout"],10)
+        with patch.object(a2_evidence.subprocess,"run",return_value=result("STOPPING")) as run:
+            with self.assertRaises(RuntimeError):
+                a2_evidence.observe(target,wait)
+            self.assertEqual(run.call_count,3)
+        with patch.object(a2_evidence.subprocess,"run",return_value=result("STOPPED","different")) as run:
+            for wrong in ("other-region",target):
+                with self.assertRaises(ValueError):
+                    a2_evidence.observe(wrong,wait)
+            self.assertEqual(run.call_count,1)
 
     def test_bad_evidence(self):
         for k,v in (("balance",None),("balance","NaN"),("reserve",False),("account","paid"),
@@ -83,7 +142,7 @@ class Funding(unittest.TestCase):
         self.assertEqual(self.check(unposted="300")["phase"],"stop")
 
     def test_rollback_and_locked_power(self):
-        h=dict(last=NOW,deadline=NOW+86400,verified=NOW,ceiling=NOW+4000)
+        h=dict(currency="USD",last=NOW,deadline=NOW+86400,verified=NOW,ceiling=NOW+4000)
         with self.assertRaises(PermissionError):
             a2.decide(CONFIG,h,NOW,a2.Blocked())
         power=Mock()
@@ -113,7 +172,7 @@ class Operations(unittest.TestCase):
             handler(None,"a"*32,"b"*32,restricted=True)
 
     def test_prior_shutdown_margin_cannot_be_skipped(self):
-        history=dict(last=NOW,deadline=NOW+1750,verified=NOW,ceiling=NOW+4000)
+        history=dict(currency="USD",last=NOW,deadline=NOW+1750,verified=NOW,ceiling=NOW+4000)
         power=Mock()
         power.armed.return_value=True
         with self.assertRaises(PermissionError):
@@ -161,7 +220,7 @@ class Operations(unittest.TestCase):
         machine="fixture"
         identity=self.root/"machine-id"
         identity.write_text(machine)
-        h=dict(writer=machine,last=NOW,revision="test",verified=NOW,deadline=NOW+3000,
+        h=dict(currency="USD",writer=machine,last=NOW,revision="test",verified=NOW,deadline=NOW+3000,
                ceiling=NOW+200000,attempts=[],copied=NOW)
         a2.save(self.root/"history.json",h)
         a2.save(self.root/"funding.json",dict(CONFIG,operation="pre-launch"))

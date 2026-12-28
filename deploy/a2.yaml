@@ -1,0 +1,17 @@
+# Layer only over private + compact. Docker must never bypass the host gate.
+services:
+  edge:
+    restart: "no"
+  api:
+    restart: "no"
+    environment:
+      AUTOFORGE_A2: "1"
+    volumes:
+      - "${A2_ROOT:?Dedicated A2 directory required}/status:/run/trial:ro"
+      - "${A2_ROOT}/requests:/run/requests"
+  worker:
+    restart: "no"
+    environment:
+      AUTOFORGE_A2: "1"
+    volumes:
+      - "${A2_ROOT}/status:/run/trial:ro"

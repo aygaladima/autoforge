@@ -1,4 +1,5 @@
 """Loopback-only demonstration API."""
+import trial
 import access
 import readiness
 import payments
@@ -26,6 +27,9 @@ from core import simulate
 
 
 def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, paystack=None):
+    if trial.managed() and (not restricted or stripe or paystack or
+            any(k.startswith(("PAYSTACK", "NGN_", "STRIPE")) for k in os.environ)):
+        raise PermissionError("A2 requires private mode without payment configuration")
     secrets_set = [v for v in (admin, key, viewer, stripe) if v is not None]
     if len(set(secrets_set)) != len(secrets_set) or any(len(v) < 32 or not v.isascii() for v in secrets_set):
         raise ValueError("Use unique high entropy secrets")
@@ -175,6 +179,13 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                     self.send_header("Cache-Control", "no-store")
                     self.end_headers()
                     return self.wfile.write(data)
+                if route == ("POST", "/hosting-stop"):
+                    if not restricted or not actor or actor["role"] != "owner" or self.payload() != {"confirm":"STOP"}:
+                        raise PermissionError()
+                    import owner
+                    trial.request_stop()
+                    owner.emergency(store.db)
+                    return self.reply(200, {})
                 if actor and route == ("POST", "/controls"):
                     change = self.payload()
                     access.control(store.db,actor,change["name"],change["value"])
@@ -250,6 +261,7 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                             access.audit(store.db,actor["id"],"request "+self.path.split("/")[1][:32])
                 if route == ("GET", "/overview") and (operator or reader):
                     return self.reply(200, dict(operator=operator, restricted=restricted, paused=store.paused(),
+                        hosting=trial.status() if actor and actor["role"] == "owner" else None,
                         owner=bool(actor and actor["role"] == "owner"), health=store.operational_health(),
                         orders=store.dashboard(), reports=reports(store), offers=[
                             dict(kind=k, enabled=store.offered(key), **v)

@@ -173,3 +173,10 @@ ngn.json
 *.pfx
 *.crt
 paystack.approval
+# A2 operator exports belong outside the checkout.
+/funding.json
+/history.json
+*.growth
+*.partial
+/instance.json
+/schedule.json

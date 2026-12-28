@@ -1,0 +1,21 @@
+{
+  "funding": "disabled",
+  "operation": "private",
+  "shape": "VM.Standard.A2.Flex",
+  "account": null,
+  "currency": null,
+  "activated": null,
+  "expires": null,
+  "verified": null,
+  "authorized_until": null,
+  "stop_by": null,
+  "balance": null,
+  "compute_hour": null,
+  "storage_hour": null,
+  "network_hour": null,
+  "other_hour": null,
+  "unposted": null,
+  "reserve": null,
+  "inventory_complete": false,
+  "recovery_checked": null
+}

@@ -25,8 +25,12 @@ def compose(*args, data=None):
         if offline:
             raise ValueError("Compact qualification needs a separate project")
         offline = ["-f","deploy/compact.yaml"]
+    if os.getenv("AUTOFORGE_A2_FIXTURE")=="1":
+        if offline:
+            raise ValueError("Dedicated A2 qualification only")
+        offline = ["-f","deploy/compact.yaml","-f","deploy/a2.yaml"]
     subprocess.run(["docker","compose","-p",project,"-f","compose.private.yaml",*offline,*args],
-                   env=dict(os.environ,FORGE_SECRETS=str(root)),input=data,check=True)
+                   env=dict(os.environ,FORGE_SECRETS=str(root),A2_ROOT=str(root)),input=data,check=True)
 
 
 def request(path, body=None, *, admin=False, session="", headers=None, expected=200, no_cert=False):
@@ -62,6 +66,18 @@ with tempfile.TemporaryDirectory() as tmp:
     (root/"mfa.key").write_bytes(Fernet.generate_key())
     for f in ("chain.pem","staff-ca.pem","key.pem","mfa.key"):
         (root/f).chmod(0o444)
+    trial_fixture = os.getenv("AUTOFORGE_A2_FIXTURE")=="1"
+    if trial_fixture:
+        (root/"status").mkdir()
+        (root/"requests").mkdir()
+        (root/"requests").chmod(0o777)  # Disposable directory below private random test root only.
+        def pulse():
+            path=root/"status/next.json"
+            path.write_text(json.dumps(dict(funding="oci-trial",phase="run",heartbeat=int(time.time()),
+                                            deadline=int(time.time())+600)))
+            path.chmod(0o444)
+            path.replace(root/"status/status.json")
+        pulse()
     try:
         compose("up","-d","--wait","--wait-timeout","120")
         pwd = secrets.token_urlsafe(30)
@@ -89,6 +105,8 @@ for name in ['alice','bob']:
         def login(name,staff=False):
             return request("/login",dict(login=name,password=pwd,code=pyotp.TOTP(seed).now() if staff else ""),
                            admin=staff)["session"]
+        if trial_fixture:
+            pulse()
         owner = login("owner",True)
         alice = login("alice")
         bob = login("bob")
@@ -142,7 +160,16 @@ s.record_verified(dict(id='synthetic',order_id={oid!r},amount=700,currency='USD'
         data=request("/download/"+oid,session=alice,headers=grant)
         assert data.startswith(b"PK")
         request("/download/"+oid,session=alice,headers=grant,expected=403)
-        request("/logout",{},session=alice)
+        if trial_fixture:
+            assert request("/overview",admin=True,session=owner)["hosting"]["funding"]=="oci-trial"
+            request("/hosting-stop",{"confirm":"STOP"},admin=True,session=alice,expected=403)
+            request("/hosting-stop",{"confirm":"STOP"},session=owner,expected=404)
+            assert not (root/"requests/stop").exists()
+            request("/hosting-stop",{"confirm":"STOP"},admin=True,session=owner)
+            assert (root/"requests/stop").exists()
+            request("/overview",admin=True,session=owner,expected=403)
+        else:
+            request("/logout",{},session=alice)
         request("/my-orders",session=alice,expected=403)
         print("PASS nine USD offers including five default holds, TLS, staff mTLS, MFA, customer isolation, pause, XLSX, grant replay and logout")
     except Exception:

@@ -1,4 +1,5 @@
 """Single-host AutoForge sandbox. Only trusted local code calls this API."""
+import trial
 import adapters
 import artifacts
 import hashlib
@@ -90,7 +91,7 @@ class Store:
         return enabled(self.db, key)
 
     def paused(self):
-        return bool(self.db.execute("SELECT 1 FROM controls WHERE name='paused' AND value='1'").fetchone())
+        return not trial.allows("finish") or bool(self.db.execute("SELECT 1 FROM controls WHERE name='paused' AND value='1'").fetchone())
 
     def active(self):
         if self.paused():
@@ -123,6 +124,8 @@ class Store:
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             self.active()
+            if not trial.allows("intake"):
+                raise PermissionError()
             if not self.offered(offer_id):
                 raise PermissionError("Offer on hold")
             if request_key is not None:
@@ -190,6 +193,8 @@ class Store:
                 return False
             if previous or event["status"] != "verified":
                 raise ValueError("Conflicting or unsuccessful event")
+            if not trial.allows("intake"):
+                raise PermissionError()
             job_id = uid()
             if self.integrated or self.db.execute("SELECT 1 FROM snapshots WHERE oid=?", (oid,)).fetchone():
                 from integration import binding
@@ -215,7 +220,7 @@ class Store:
         now = int(time.time())
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
-            if self.paused():
+            if self.paused() or not trial.allows("claim"):
                 return None
             for expired in self.db.execute("""SELECT jobs.* FROM jobs JOIN claims ON job=id
                     WHERE until<=? AND status='running'""", (now,)).fetchall():

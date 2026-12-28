@@ -28,3 +28,11 @@ td button{padding:6px 12px}
 .exception,#message{color:#aa302c}
 #message{margin:12px auto;text-align:center}
 #controls>*{margin-bottom:6px}
+
+#hostingFacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr));gap:.5rem}
+#hostingFacts dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+#hostingFacts dt{grid-column:1}
+#funding{padding:.2em .6em;border-radius:.4em}
+#funding.ok{color:#064e32;background:#dcfce7}
+#funding.warn{color:#713f12;background:#fef3c7}
+#funding.danger,#stopHost{color:#fff;background:#991b1b}

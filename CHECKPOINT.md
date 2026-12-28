@@ -1,5 +1,11 @@
 # AutoForge continuation checkpoint
 
+## Phase 9 · 28 December 2026
+
+[PR #25](https://github.com/aygaladima/autoforge/pull/25) on oci-a2-trial-deployment starts at merged #24 (c74de083422be5a44d209e527285ec1a86291fb3). Follow [OCI-A2-TRIAL.md](OCI-A2-TRIAL.md) for the existing Frankfurt A2 only. Prior A1 and AMD64 paths remain separate. The owner reports a provisioned host. No cloud changes, secrets, provider calls, public operations or spending were made here.
+
+Next gate is independent host identity and billing evidence. Inspect the original rules privately. Preserve the disabled install until independent OCI STOP pricing, IAM scope, execution and readback have been proven and a real early-stop adapter and single-writer enrollment reviewed. No schedule, trial expiry, restore on the target, duplicate firewall diagnosis, uptime or cost guarantee is established by CI. The handover date is independent of all funding deadlines.
+
 **Issue #23** — [Fallback decision and qualification](HOSTING-FALLBACK.md), [review PR #24](https://github.com/aygaladima/autoforge/pull/24), base 5d91f05. Frankfurt OCI provisioning remains paused. No primary infrastructure changes. The compact profile is private and synthetic only. Check the latest PR head before approval. No full commercial alternative at verified zero incremental cost. Owner must independently confirm an existing dedicated host, legal rights, budget, backup and monitoring before any persistent rehearsal. All payment and public gates remain closed.
 
 Merged baseline 2885206 incorporates #19, #20 and #21. One maintainer owns the combined deployment. The unified-operations branch aligns acquisition health and recovery, adds read-only Cloud Shell checks and uses a single host procedure in OCI-A1.md. Local private browser rehearsal passed both widths for nine offers. See the PR head for CI evidence. Pending actual OCI quotas, zero-cost estimate, private access, target-host qualification, reboot and independent restore. Commercial release stays locked per ACCEPTANCE.md. Older entries and module checkpoints are historical.

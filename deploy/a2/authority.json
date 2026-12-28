@@ -1,0 +1,7 @@
+{
+  "target": null, "schedule": null, "revision": null, "approval": null,
+  "stop": null, "compartments": [], "actions": [], "targets": [],
+  "independent_reader": false, "no_extra_cost": false,
+  "all_compartments": false, "no_other_automation": false,
+  "effective_scope_verified": false, "supervised_drill": false
+}

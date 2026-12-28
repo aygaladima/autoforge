@@ -1,4 +1,4 @@
-"""Root-owned A2 supervisor. No real cloud power capability in this release."""
+"""Root-owned A2 supervisor. Cloud commands run only on the independent guard."""
 from collections import Counter
 from datetime import datetime, timezone
 import fcntl
@@ -131,11 +131,13 @@ def growth(*cmd, backup=False):
              "-v",f"{ROOT}/checks/register_copy.py:/run/copy.py:ro"] if backup else []
     return run(*SAFE,"--cpus=.10","--memory=384m","--memory-swap=384m",
                "--tmpfs","/tmp:rw,noexec,nosuid,nodev,size=32m","-v",f"{BASE}/growth:/register",
-               "-v",f"{ROOT}/checks:/app/checks:ro","-e","PYTHONPATH=/app",*extra,"autoforge-sandbox:local","python",*cmd,timeout=45)
+               "-v",f"{ROOT}/checks:/app/checks:ro","-e","GROWTH_REGISTER=/register/register.sqlite","-e","PYTHONPATH=/app",*extra,"autoforge-sandbox:local","python",*cmd,timeout=45)
 
 
 def backup():
     folder = BASE/"backups"
+    if len(list((BASE/"packages").glob("*.zip")))>=14 or len(list(folder.glob("*.afb")))>=18:
+        raise OSError("Retention limit reached. Preserve the latest copy and rotate verified sets")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     if run("docker","volume","inspect","--format","{{.Name}}","autoforge-a2_state")!="autoforge-a2_state":
         raise PermissionError("Existing A2 volume required")
@@ -202,6 +204,12 @@ def decide(c, history, now, power):
     data = funded_snapshot(c,history,now)
     if data["phase"] == "stop":
         raise PermissionError(data["reason"])
+    if "guard_deadline" in history:
+        data["deadline"]=min(data["deadline"],history["guard_deadline"])
+        data["shutdown"]=trial.lagos(data["deadline"])
+        data["remaining_runtime_minutes"]=max(0,(data["deadline"]-now-1800)//60)
+        if now>=data["deadline"]-1800:
+            raise PermissionError("Independent shutdown due")
     if data["verified"] < history["verified"] or power.armed(data["deadline"]) is not True:
         raise PermissionError("Snapshot rollback or unverified OCI safeguard")
     return data
@@ -222,11 +230,14 @@ def pulse(power):
                 or h["revision"]!=run("git","rev-parse","HEAD") or run("git","status","--porcelain")
                 or h["writer"]!=IDENTITY.read_text().strip()):
             raise PermissionError("Untrusted time, release or writer")
-        data = decide(trial.load(ETC/"funding.json"),h,now,power)
+        from checks.a2_enroll import verify_runtime
+        c = verify_runtime(h)
+        data = decide(c,h,now,power)
         if not REMOTE.is_mount() or REMOTE.stat().st_dev == BASE.stat().st_dev:
             raise PermissionError("Missing independent recovery mount")
-        data.update(resources(BASE),power="Verified",security="Private",scheduler="Suspended")
-        h.update(last=now,**{k:data[k] for k in ("deadline","ceiling","verified","currency")})
+        h["guard_deadline"]=data["deadline"]
+        data.update(resources(BASE),power="Signed external heartbeat",security="Private",scheduler="Suspended")
+        h.update(last=now,unposted=c["unposted"],**{k:data[k] for k in ("deadline","ceiling","verified","currency","balance","hourly")})
         save(state,h)
         rows = run(*COMPOSE,"ps","--format","json")
         healthy = {r["Service"] for r in map(json.loads,rows.splitlines())
@@ -252,7 +263,11 @@ def pulse(power):
             raise PermissionError("Stop pending")
         data.update(worker="Healthy",backup=h.get("backup"))
         publish(data)
+        if not 0<=now-h["copied"]<24*3600:
+            raise PermissionError("Recovery evidence stale")
         if now-h["copied"]>=12*3600:
+            if len(list((BASE/"packages").glob("*.zip")))>=13 or len(list((BASE/"backups").glob("*.afb")))>=17:
+                raise PermissionError("Retention threshold. Reserve space for final snapshot")
             h.update(backup=backup(),copied=now)
         if data["operation"]=="pre-launch" and data["phase"]!="hold":
             if time.time()-now>100 or requested():
@@ -270,32 +285,57 @@ def pulse(power):
 def main(action):
     os.umask(0o077)
     os.environ.update(FORGE_SECRETS=str(ETC),A2_ROOT=str(BASE))
+    from checks import a2_enroll
+    if action=="preflight":
+        return a2_enroll.preflight_host(sys.argv[2])
     if action=="inspect":
         history = BASE/"history.json"
         prior = trial.load(history) if history.exists() else None
         print(json.dumps(funded_snapshot(trial.load(ETC/"funding.json"),prior,int(time.time())),indent=2))
         if requested():
             print("STOPPED latch or emergency request present. No restart.")
-        print("OCI power unverified. Persistent launch blocked.")
+        print("Estimates only. Use preflight and independent guard records for readiness.")
         return
     if action=="firewall":
         return firewall()
+    if action=="funding":
+        from checks.a2_funding import reconcile
+        c=a2_enroll.protected(ETC/"funding.json")
+        if (BASE/"history.json").exists():
+            from checks.a2_funding import continuity
+            continuity(c,a2_enroll.protected(BASE/"history.json"))
+        print(json.dumps(reconcile(c,a2_enroll.protected(ETC/"rates.json"),int(time.time())),indent=2))
+        return
     if action=="probe":
         print(resources(Path("/var/lib/docker")))
         return
-    if action not in ("pulse","stop","backup"):
+    if action not in ("pulse","stop","backup","enroll","initialize"):
         raise ValueError("Expected inspect, firewall, probe, pulse, backup or stop")
     if action=="stop" and not os.path.lexists(BASE/"stopped"):
         # Signal the running pulse before waiting for its exclusive lock.
         save(BASE/"stopped",dict(reason="Owner stop",at=int(time.time())))
     with (BASE/"lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
+        if action=="initialize":
+            return a2_enroll.initialize(sys.argv[2])
+        if action=="enroll":
+            return a2_enroll.enroll(sys.argv[2])
         if action=="backup":
             print(backup())
             return
-        if not (pulse(Blocked()) if action=="pulse" else shutdown("Owner stop",Blocked())):
+        try:
+            history = a2_enroll.protected(BASE/"history.json")
+            power = a2_enroll.Remote(history["identity"])
+        except (OSError,ValueError,KeyError,TypeError):
+            power = Blocked()
+        if not (pulse(power) if action=="pulse" else shutdown("Owner stop",power)):
             sys.exit(1)
 
 
 if __name__=="__main__":
-    main(sys.argv[1])
+    try:
+        main(sys.argv[1])
+    except (PermissionError,ValueError,KeyError,FileNotFoundError) as exc:
+        sys.exit("HOLD "+str(exc))
+    except subprocess.CalledProcessError as exc:
+        sys.exit("HOLD failed check "+str(exc.cmd[0]))

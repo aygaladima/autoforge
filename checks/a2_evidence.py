@@ -6,7 +6,9 @@ import subprocess
 import sys
 import time
 
-from trial import load
+from trial import load, instant
+
+OWNER_STOP = instant("2027-01-01T00:00:00Z")
 
 REGION = "eu-frankfurt-1"
 
@@ -35,6 +37,42 @@ def timestamp(value):
     return dt.timestamp()
 
 
+def classify(row):
+    """An explicit empty recurrence is different from an omitted field."""
+    if "Frequency" in row:
+        row = projection(row)
+    required = ("recurrence-details","time-ends","time-starts","time-next-run")
+    if not all(k in row for k in required):
+        return "ambiguous"
+    try:
+        start, due = timestamp(row["time-starts"]), timestamp(row["time-next-run"])
+        end = None if row["time-ends"] is None else timestamp(row["time-ends"])
+    except (TypeError, ValueError):
+        return "malformed"
+    if start > due or (end is not None and end <= due):
+        return "malformed"
+    rule, kind = row["recurrence-details"], row.get("recurrence-type")
+    if rule is None:
+        if end is None and start == due and kind is None and row.get("time-last-run") is None:
+            return "one-time"
+        return "ambiguous"
+    if not isinstance(rule,str) or not rule.strip():
+        return "malformed"
+    if kind not in ("ICAL","CRON") or end is None:
+        return "ambiguous"
+    return "recurring"
+
+
+def projection(row):
+    # Owner console query. No OCID or resource scope can be inferred from it.
+    fields = dict(Action="action",End="time-ends",Frequency="recurrence-details",
+                  Name="display-name",Next="time-next-run",Start="time-starts",
+                  Status="lifecycle-state",Timezone="local-time-zone")
+    if set(row)!=set(fields):
+        raise ValueError("Incomplete or ambiguous projection")
+    return {name:row[key] for key,name in fields.items()}
+
+
 def check(instance, schedule, target, now, deadline):
     validate_instance(instance, target)
     if schedule is None:
@@ -51,9 +89,54 @@ def check(instance, schedule, target, now, deadline):
     due = timestamp(schedule["time-next-run"])
     if not now < due <= deadline - 900:
         raise ValueError("STOP needs at least 15 minutes of completion margin")
-    if not timestamp(schedule["time-starts"]) <= due < timestamp(schedule["time-ends"]) <= deadline:
+    if classify(schedule) == "one-time":
+        return "One-time STOP_RESOURCE fields match. Check all schedules and authority separately."
+    if classify(schedule) != "recurring" or not timestamp(schedule["time-starts"]) <= due < timestamp(schedule["time-ends"]) <= deadline:
         raise ValueError("Require an explicit schedule window bounded by the deadline")
     return "Static fields match. Cost, scope, recurrence, authority and execution still require independent review."
+
+
+def reconcile(instance, rows, target, now, deadline):
+    """Fail closed on incomplete scope. Never use a name-filtered listing."""
+    validate_instance(instance,target)
+    if not isinstance(rows,list):
+        raise ValueError("Expected complete schedule collection")
+    candidates, seen, problems = [], set(), []
+    for row in rows:
+        sid = row["id"]
+        if not sid or sid in seen:
+            raise ValueError("Repeated or missing schedule ID")
+        seen.add(sid)
+        state = row["lifecycle-state"]
+        if state in ("INACTIVE","DELETED"):
+            continue
+        if state!="ACTIVE" or row["resource-filters"] not in (None,[]) or not row["resources"]:
+            problems.append("unresolved dynamic or changing scope")
+            continue
+        ids = [r["id"] for r in row["resources"]]
+        if target not in ids:
+            if row["display-name"]=="autoforge-trial-safety-stop":
+                problems.append("wrong target")
+            continue
+        if row["action"]!="STOP_RESOURCE":
+            problems.append("competing START or other automation")
+            continue
+        kind = classify(row)
+        if kind!="one-time":
+            problems.append(kind+" schedule")
+            continue
+        check(instance,row,target,now,deadline)
+        if (timestamp(row["time-next-run"])!=OWNER_STOP or
+                row["display-name"]!="autoforge-trial-safety-stop"):
+            problems.append("unexpected stop date or name")
+        candidates.append(sid)
+    if len(candidates)>1:
+        problems.append("duplicate active STOP schedules")
+    elif not candidates:
+        problems.append("no verified one-time STOP")
+    if problems:
+        raise ValueError(", ".join(problems))
+    return candidates[0]
 
 
 def observe(target, wait=time.sleep):
@@ -80,7 +163,21 @@ def observe(target, wait=time.sleep):
 
 if __name__ == "__main__":
     from pathlib import Path
-    if len(sys.argv)==3 and sys.argv[1]=="--observe":
+    if len(sys.argv)==3 and sys.argv[1]=="--projection":
+        row = projection(load(Path(sys.argv[2])))
+        print(classify(row), "timing only. Target, scope and conflicts unverified.")
+    elif len(sys.argv)>=6 and sys.argv[1]=="--inventory":
+        target,epoch,instance,*files=sys.argv[2:]
+        rows=[]
+        for name in files:
+            page=load(Path(name))
+            if page.get("opc-next-page"):
+                raise ValueError("Incomplete listing")
+            data=page["data"]
+            rows.extend(data["items"] if isinstance(data,dict) else data)
+        reconcile(load(Path(instance))["data"],rows,target,time.time(),int(epoch))
+        print("One matching STOP in supplied inventory. Verify all compartments independently.")
+    elif len(sys.argv)==3 and sys.argv[1]=="--observe":
         print(observe(sys.argv[2]))
     elif len(sys.argv) in (3,5):
         target, instance, *extra = sys.argv[1:]

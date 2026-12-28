@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 from zipfile import ZipFile
 
 from checks.a1 import copy_verified, ROOT
@@ -49,11 +50,32 @@ def package(folder, stamp, revision, snapshots=None):
     return name
 
 
+def independent(folder,remote):
+    return remote.is_mount() and remote.stat().st_dev != folder.stat().st_dev
+
+
 def replicate(folder, remote, stamp):
-    if not remote.is_mount() or remote.stat().st_dev == folder.stat().st_dev:
+    if not independent(folder,remote):
         raise OSError("Independent storage missing. Retrieve the local package now")
     for ext in (".zip", ".sha256"):
-        copy_verified(folder/(stamp+ext), remote)
+        source=folder/(stamp+ext)
+        target=remote/source.name
+        if target.is_symlink():
+            raise OSError("Unsafe recovery path")
+        if target.exists():
+            with source.open("rb") as a, target.open("rb") as b:
+                if digest(a)!=digest(b):
+                    raise OSError("Recovery conflict. Retain both copies and investigate")
+            continue
+        # A partial transfer is never published as an available recovery package.
+        with tempfile.TemporaryDirectory(dir=remote) as work:
+            copy_verified(source,Path(work))
+            os.link(Path(work)/source.name,target)
+    fd=os.open(remote,os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 if __name__ == "__main__":

@@ -100,6 +100,7 @@ def evaluate(c, now, ceiling=None):
                 reserve=money(reserve), expires=lagos(end), remaining_hours=max(0,(end-now)//HOUR),
                 exhaustion=lagos(exhaustion) if exhaustion <= end else "Beyond trial estimate",
                 verified=seen, billing_age_minutes=age//60, reliability="Stale" if age>=DAY else "Manual estimate",
+                remaining_runtime_minutes=max(0,(deadline-now-1800)//60),
                 ceiling=cap, deadline=deadline, shutdown=lagos(deadline), migration="Restore attested" if ready else "Unverified")
 
 

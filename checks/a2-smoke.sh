@@ -2,7 +2,7 @@
 # Disposable, local only. No OCI session, real secrets, funded stack or host timer.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-python3 -m unittest checks.test_trial
+python3 -m unittest checks.test_trial checks.test_a2_final
 docker run --rm --pull=never --network none --read-only --cap-drop ALL \
   --security-opt no-new-privileges --pids-limit 64 --cpus=.10 --memory=384m --memory-swap=384m \
   --tmpfs /tmp:rw,noexec,nodev,nosuid,size=32m --tmpfs /register:rw,noexec,nodev,nosuid,uid=10001,size=64m \

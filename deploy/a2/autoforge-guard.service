@@ -1,0 +1,13 @@
+[Unit]
+Description=AutoForge independent safety observer on a separate authorized Linux host
+After=network-online.target time-sync.target
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/autoforge
+ExecStart=/usr/bin/python3 -B -m checks.a2_guard watch
+TimeoutStartSec=130
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/autoforge-guard -/mnt/autoforge-recovery/guard

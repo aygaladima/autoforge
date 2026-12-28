@@ -78,6 +78,7 @@ class Funding(unittest.TestCase):
                   "id":target,"availability-domain":"fixture-AD-1","display-name":"autoforge-production",
                   "lifecycle-state":"STOPPED"}
         schedule={"resources":[{"id":target}],"action":"STOP_RESOURCE","lifecycle-state":"ACTIVE","local-time-zone":"UTC",
+                  "recurrence-details":"0 13 * * *","recurrence-type":"CRON",
                   "time-starts":"2026-12-28T12:30:00Z","time-ends":"2026-12-28T13:05:00Z",
                   "resource-filters":None,"time-next-run":"2026-12-28T13:00:00Z"}
         for data in (schedule,None):
@@ -232,7 +233,7 @@ class Operations(unittest.TestCase):
             power.armed.return_value=True
             remote=Mock()
             remote.is_mount.return_value=True
-            with patch.object(a2,"REMOTE",remote):
+            with patch.object(a2,"REMOTE",remote), patch("checks.a2_enroll.verify_runtime",return_value=dict(CONFIG,operation="pre-launch")):
                 a2.pulse(power)
             tick.assert_called_once()
             stop.assert_called_once()

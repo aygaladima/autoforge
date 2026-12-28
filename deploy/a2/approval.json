@@ -1,0 +1,6 @@
+{
+  "target": null, "schedule": null, "revision": null, "approval": null,
+  "fingerprint": false, "reboot": false, "native_drill": false,
+  "tls_trusted": false, "independent_restore": false,
+  "exclusive_writer": false, "no_extra_cost": false, "stop_drill": false
+}

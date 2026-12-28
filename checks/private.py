@@ -72,10 +72,11 @@ with tempfile.TemporaryDirectory() as tmp:
         (root/"requests").mkdir()
         (root/"requests").chmod(0o777)  # Disposable directory below private random test root only.
         def pulse():
-            path=root/"status/status.json"
+            path=root/"status/next.json"
             path.write_text(json.dumps(dict(funding="oci-trial",phase="run",heartbeat=int(time.time()),
                                             deadline=int(time.time())+600)))
             path.chmod(0o444)
+            path.replace(root/"status/status.json")
         pulse()
     try:
         compose("up","-d","--wait","--wait-timeout","120")

@@ -106,6 +106,20 @@ def step(c, old, now):
             return
         return stop(c,old,now)
     limit=old["deadline"]
+    # A completed local freeze can end the drain early. It can never change
+    # the authorized target or issue a START, and it cannot cancel a latch.
+    if now>=limit-900:
+        return stop(c,old,now)
+    completed=False
+    try:
+        if CHANNEL.parent.is_mount():
+            notice=trial.load(CHANNEL/"request.json")
+            completed=(notice["mode"]=="stop" and 0<=now-notice["at"]<180
+                       and all(notice[k]==c[k] for k in ("target","schedule","revision")))
+    except (KeyError,ValueError,OSError,TypeError,RecursionError):
+        pass
+    if completed:
+        return stop(c,old,now)
     if "drain" in old:
         if now>=min(old["drain"]+600,limit-900) or now<old["checked"]:
             return stop(c,old,now)

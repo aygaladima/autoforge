@@ -124,6 +124,16 @@ class Runtime(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 remote.armed(evidence.OWNER_STOP)
 
+    def test_explicit_stop_finishes_drain_without_local_success_claim(self):
+        remote=enrollment.Remote(enrollment.identity(SCOPE))
+        with patch.object(Path,"is_mount",return_value=True),patch("time.time",return_value=NOW), \
+                patch.object(guard,"read",side_effect=[INSTANCE,INSTANCE|{"lifecycle-state":"STOPPED"}]), \
+                patch.object(guard,"cli") as dispatch:
+            self.assertFalse(a2.stop_instance(remote))
+            guard.step(SCOPE,self.state|dict(drain=NOW-30),NOW)
+            dispatch.assert_called_once()
+            self.assertTrue(trial.load(self.path)["confirmed"])
+
     def test_unconfirmed_stop_never_resends_after_reboot(self):
         with patch.object(guard,"read",return_value=INSTANCE),patch.object(guard,"cli") as cli:
             for _ in range(2):

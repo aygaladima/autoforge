@@ -69,7 +69,7 @@ sudo python3 -B -m checks.a2_guard inspect
 
 Set stop to the printed integer, target and schedule to the verified OCIDs, revision to the approved 40-character SHA, targets to an array containing just the target, actions to ["SOFTSTOP"], compartments to the complete list of compartment IDs including root. Only attest true to documented evidence. The approval phrase is AUTHORIZE ONE INSTANCE SOFTSTOP. Missing or broad scope blocks use. Transfer only guard.pub through an authenticated channel, compare its SHA-256 independently and pin it on the A2. Never make the signing key available on A2.
 
-**Arming can cause a real shutdown.** Do this only at the enrollment step in the owner procedure with explicit authorization, once per writer. Check the current clock and the original OCI stop schedule first. The independent machine signs time-limited permits, monitors the target and stops issuing permits on risk. A missed initial request after 180 seconds or a later lost heartbeat initiates shutdown. A ten-minute drain budget leaves room for an OS-assisted stop. Stop intent is persisted before dispatch. Only the read profile can confirm STOPPED. An ambiguous write is not replayed. Inspect both systems immediately after failures. Network outages or an unavailable guard can still prevent early power-off.
+**Arming can cause a real shutdown.** Do this only at the enrollment step in the owner procedure with explicit authorization, once per writer. Check the current clock and the original OCI stop schedule first. The independent machine signs time-limited permits, monitors the target and stops issuing permits on risk. A missed initial request after 180 seconds or a later lost heartbeat initiates shutdown. A ten-minute drain budget leaves room for an OS-assisted stop. The guard dispatches early when it receives the matching completed shutdown request. Stop intent is persisted before dispatch. Only the read profile can confirm STOPPED. An ambiguous write is not replayed. Inspect both systems immediately after failures. Network outages or an unavailable guard can still prevent early power-off.
 
 ```bash
 cd /opt/autoforge
@@ -124,4 +124,3 @@ After separate authorization, an independent operator on a trusted machine with 
 read -r -p 'Independently verified Frankfurt instance OCID: ' ID
 python3 -m checks.a2_evidence --observe "$ID"
 ```
-

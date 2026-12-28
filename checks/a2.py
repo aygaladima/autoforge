@@ -92,8 +92,10 @@ class Blocked:
 
 
 def stop_instance(power, wait=time.sleep):
-    # A future scoped adapter must bind a single OCID and region, use short network
-    # timeouts and read the lifecycle through an independent read-only client.
+    # An external observer alone can positively confirm loss of VM power.
+    if getattr(power,"external_only",False) is True:
+        power.stop()
+        return False
     requested = False
     for _ in range(3):
         try:
@@ -195,6 +197,12 @@ def funded_snapshot(c, history, now):
     data = trial.evaluate(c, now, history["ceiling"] if history is not None else None)
     if history is not None and "currency" in data and data["currency"] != history.get("currency"):
         raise PermissionError("Funding currency changed or unbound. Require owner review")
+    if history and "guard_deadline" in history and "deadline" in data:
+        data["deadline"]=min(data["deadline"],history["guard_deadline"])
+        data["shutdown"]=trial.lagos(data["deadline"])
+        data["remaining_runtime_minutes"]=max(0,(data["deadline"]-now-1800)//60)
+        if now>=data["deadline"]-1800:
+            data.update(phase="stop",reason="Independent shutdown due")
     return data
 
 
@@ -204,12 +212,6 @@ def decide(c, history, now, power):
     data = funded_snapshot(c,history,now)
     if data["phase"] == "stop":
         raise PermissionError(data["reason"])
-    if "guard_deadline" in history:
-        data["deadline"]=min(data["deadline"],history["guard_deadline"])
-        data["shutdown"]=trial.lagos(data["deadline"])
-        data["remaining_runtime_minutes"]=max(0,(data["deadline"]-now-1800)//60)
-        if now>=data["deadline"]-1800:
-            raise PermissionError("Independent shutdown due")
     if data["verified"] < history["verified"] or power.armed(data["deadline"]) is not True:
         raise PermissionError("Snapshot rollback or unverified OCI safeguard")
     return data

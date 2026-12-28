@@ -146,6 +146,8 @@ def funding(now):
 
 
 class Remote:
+    external_only = True
+
     def __init__(self, identity):
         self.identity=identity
         self.channel=a2.REMOTE/"guard"
@@ -170,9 +172,6 @@ class Remote:
     def stop(self):
         self.request("stop",int(time.time()))
 
-    def read(self):
-        # The independent observer records STOPPED off-host. A running VM cannot attest it.
-        return "RUNNING"
 
 
 def identity(a):

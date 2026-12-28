@@ -1,6 +1,12 @@
 # AutoForge continuation checkpoint
 
-## Final A2 enrollment · December 28
+## Serverless trial · December 28
+
+Merged #27 at 07339fea46269ec4624dae2cc04759dd1493c25c is the base. Follow the [owner guide](ORACLE-DEPLOYMENT.md) first. Existing A2 stays disabled pending independent billing, schedule, identity, TLS, endpoint, consent and restore checks. No second VM required for the explicitly accepted trial path. Preserve January 1 00:00 UTC STOP. No OCI actuator or automatic authoritative billing refresh. Recheck the signed approval before 20 hours and confirm STOPPED independently. No live provider, deployment, marketing or payment authorization.
+
+Local evidence uses workerd with persistent emulated D1, offline signatures, synthetic Drive, actual archive hashes, ledger and withdrawal restoration. No provider eligibility, production CPU headroom, token longevity or live VM recovery claim. For local reruns use python3 -m unittest discover and npm ci then npm test inside a disposable guardian copy.
+
+## Historical final A2 enrollment · December 28
 
 Base 1105e5e after merged #26. Follow [the owner checklist](ORACLE-DEPLOYMENT.md). Existing staged A2 and duplicate January 1 stops are owner-reported. No live power or billing verification here. Keep disabled until the inventory, fresh account terms, effective least privilege, independent host, external restore, trusted certificates and explicit approval are established. The signed guard pins the initial billing deadline. No cloud action, paid services or public operations were authorized. Retain existing A1 and AMD64 alternatives.
 

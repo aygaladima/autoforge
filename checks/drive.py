@@ -178,9 +178,45 @@ def restore(api, item, output, key):
         os.link(plain,output)
 
 
+def drill(api):
+    """One authorized remote synthetic round trip, no enrollment, no live files."""
+    from contextlib import closing
+    import sqlite3
+    from zipfile import ZipFile
+    from checks import a2_archive, register_copy
+    from integration import application
+    from growth import engine
+    import vault
+
+    key = os.urandom(32)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        ledger, register = root/"test.db", root/"test.sqlite"
+        with closing(application(ledger).db), closing(sqlite3.connect(register)) as db, db:
+            engine.upgrade(db)
+            db.execute("INSERT INTO consent VALUES('fixture','withdrawn','review')")
+        vault.transfer(ledger,root/(stamp+".afb"),key)
+        register_copy.transfer("backup",register,root/(stamp+".growth"),key)
+        a2_archive.package(root,stamp,a2.run("git","rev-parse","HEAD"))
+        receipt = upload(api,root,stamp,key)
+        print("Synthetic file only. Retain its name for owner cleanup", "AF-"+receipt["id"]+".afb")
+        restore(api,receipt,root/"restored.zip",key)
+        with ZipFile(root/"restored.zip") as archive:
+            for ext in (".afb",".growth"):
+                archive.extract("encrypted/"+stamp+ext,root)
+        vault.verify(root/"encrypted"/(stamp+".afb"),key)
+        register_copy.transfer("restore",root/"copy",root/"encrypted"/(stamp+".growth"),key)
+        with closing(sqlite3.connect(root/"copy")) as db:
+            require(db.execute("SELECT state FROM consent").fetchall()==[("withdrawn",)],"Consent lost")
+        print("Synthetic ledger and withdrawal restored")
+
+
 def main(action,*args):
     os.umask(0o077)
     api = Drive(protected(a2.ETC/"drive.json"))
+    if action=="drill" and args==("AUTHORIZED-SYNTHETIC-COPY",):
+        return drill(api)
     if action=="check":
         return api.quota(MAX)
     if action=="verify":

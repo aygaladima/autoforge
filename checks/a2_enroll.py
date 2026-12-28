@@ -94,8 +94,7 @@ def no_writers(allow_stack=False):
 def preflight_host(revision):
     checks={"source/ARM64/clock":lambda:source(revision),"native image inventory":lambda:images(True),
             "TLS and keys":secrets,"original volume":volume,"exclusive writer":no_writers,
-            "recovery":lambda:require(a2.REMOTE.is_mount() and (a2.REMOTE/"guard").is_dir()
-                                      and a2.REMOTE.stat().st_dev!=BASE.stat().st_dev,"Independent mount missing"),
+            "recovery":lambda:recovery(approval(revision)),
             "funding":lambda:funding(int(time.time())),
             "approval":lambda:approval(revision),"latch":lambda:require(not a2.requested(),"Permanent stop")}
     errors=[]
@@ -123,20 +122,66 @@ def host_id():
         conn.close()
 
 
+def accept_mode(a):
+    mode = a.get("guardian", "linux")
+    require(mode in ("linux","serverless"), "Unknown guardian")
+    if mode == "serverless":
+        require(a["trial_approval"] == "ACCEPT NO GUARANTEED EARLY OCI STOP" and
+                all(a[k] is True for k in ("unupgraded","terms_verified","cloudflare_free",
+                                           "drive_free","all_compartments","no_other_automation")),
+                "Missing trial-only consent")
+    else:
+        require(a["stop_drill"] is True, "Missing stop drill")
+
+
+def cloud():
+    return os.path.lexists(ETC/"signed.json")
+
+
+def recovery(owner):
+    if owner.get("guardian")=="serverless":
+        from checks.serverless import pins
+        pins()
+        drive("check")
+    else:
+        require(a2.REMOTE.is_mount() and (a2.REMOTE/"guard").is_dir()
+                and a2.REMOTE.stat().st_dev!=BASE.stat().st_dev,"Missing recovery mount")
+
+
+def drive(*args):
+    return a2.run(BASE/"qualification/venv/bin/python","-B","-m","checks.drive",*args,timeout=115)
+
+
+def power_for(h):
+    if h.get("guardian")=="serverless":
+        from checks.serverless import Guardian
+        return Guardian(h["identity"])
+    return Remote(h["identity"])
+
+
 def approval(revision):
     a=protected(ETC/"approval.json")
+    accept_mode(a)
+    require(cloud()==(a.get("guardian")=="serverless"), "Check signed evidence and guardian mode")
     validate_id(a["target"])
     require(a["target"]==host_id(),"Wrong OCI machine")
     require(a["revision"]==revision and a["schedule"] and a["approval"]=="ENROLL PRIVATE A2"
             and all(a[k] is True for k in ("fingerprint","reboot","native_drill","tls_trusted",
-                       "independent_restore","exclusive_writer","no_extra_cost","stop_drill")),
+                       "independent_restore","exclusive_writer","no_extra_cost")),
             "Missing owner acceptance")
     return a
 
 
 def funding(now):
-    c=protected(ETC/"funding.json")
-    data=a2_funding.reconcile(c,protected(ETC/"rates.json"),now)
+    if cloud():
+        from checks.serverless import load
+        bundle=load(identity(protected(ETC/"approval.json")),now)
+        return validate_funding(bundle["funding"],bundle["rates"],now)
+    return validate_funding(protected(ETC/"funding.json"),protected(ETC/"rates.json"),now)
+
+
+def validate_funding(c,rates,now):
+    data=a2_funding.reconcile(c,rates,now)
     require(trial.instant(c["stop_by"])==OWNER_STOP,"Keep the approved January 1 stop")
     # Check room for a 15-minute provider transition independently of the
     # owner's execution cap. The running policy always uses the earlier cap.
@@ -180,7 +225,12 @@ def identity(a):
 
 def verify_runtime(h):
     source(h["revision"])
-    require(h["identity"]==identity(approval(h["revision"])) and h["volume"]==list(volume())
+    owner=approval(h["revision"])
+    require(owner.get("guardian","linux")==h.get("guardian","linux"),"Guardian changed")
+    if cloud():
+        from checks.serverless import pins
+        require(h["pins"]==pins(),"Guardian credentials changed")
+    require(h["identity"]==identity(owner) and h["volume"]==list(volume())
             and h["images"]==images() and h["secrets"]==secrets(),"Enrolled host identity drift")
     no_writers(True)
     c,_=funding(int(time.time()))
@@ -194,8 +244,7 @@ def enroll(revision):
     if path.exists():
         h=protected(path)
         require(h["revision"]==revision and h["writer"]==a2.IDENTITY.read_text().strip(),"Different writer")
-        verify_runtime(h)
-        a2.decide(protected(ETC/"funding.json"),h,int(time.time()),Remote(h["identity"]))
+        a2.decide(verify_runtime(h),h,int(time.time()),power_for(h))
         print("Existing enrollment verified. No history changed.")
         return
     preflight_host(revision)
@@ -218,14 +267,23 @@ assert db.execute("select value from controls where name='paused'").fetchone()==
     now=int(time.time())
     require(c==funding(now)[0] and now<data["deadline"]-1800 and not a2.requested(),"Recheck authorization")
     binding=identity(owner)
-    power=Remote(binding)
-    power.request("running",data["deadline"])
-    for _ in range(20):
-        if (power.channel/"permit.json").exists() and power.armed(data["deadline"]):
-            break
-        time.sleep(5)
+    extra={}
+    if cloud():
+        from checks import serverless
+        power=serverless.Guardian(binding)
+        power.bundle=serverless.load(binding,now)
+        require(power.bundle["funding"]==c and power.armed(data["deadline"]),"No valid permit")
+        extra=dict(guardian="serverless",pins=serverless.pins(),
+                   snapshot=serverless.digest(power.bundle))
     else:
-        raise PermissionError("No fresh signed external permit")
+        power=Remote(binding)
+        power.request("running",data["deadline"])
+        for _ in range(20):
+            if (power.channel/"permit.json").exists() and power.armed(data["deadline"]):
+                break
+            time.sleep(5)
+        else:
+            raise PermissionError("No fresh signed external permit")
     now=int(time.time())
     require(c==funding(now)[0] and now<data["deadline"]-1800 and not a2.requested(),"Enrollment expired")
     require(original==list(volume()),"Volume replaced")
@@ -234,6 +292,7 @@ assert db.execute("select value from controls where name='paused'").fetchone()==
            writer=a2.IDENTITY.read_text().strip(),attempts=[],backup=stamp,copied=now,last=now,
            **{k:c[k] for k in ("activated","expires","operation","unposted")},
            **{k:data[k] for k in ("balance","currency","hourly","verified","deadline","ceiling")})
+    h.update(extra)
     h["guard_deadline"]=data["deadline"]
     a2.save(path,h)
     print("Enrolled paused. Timer remains under owner control.")
@@ -247,7 +306,7 @@ def initialize(revision):
     funding(int(time.time()))
     images(True)
     secrets()
-    require(a2.REMOTE.is_mount() and a2.REMOTE.stat().st_dev!=BASE.stat().st_dev,"Missing recovery mount")
+    recovery(approval(revision))
     no_writers()
     marker=BASE/"initializing.json"
     if marker.exists():

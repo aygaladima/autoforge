@@ -180,3 +180,9 @@ paystack.approval
 *.partial
 /instance.json
 /schedule.json
+/guardian/.wrangler/
+/guardian/node_modules/
+/signed.json
+/drive.json
+*.drive
+*.sealed

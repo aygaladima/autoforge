@@ -117,7 +117,7 @@ def status():
             return dict(data,phase="stop",reason="Emergency stop requested")
         now = time.time()
         if not (type(data["heartbeat"]) is int and type(data["deadline"]) is int
-                and 0 <= now - data["heartbeat"] < 150 and now < data["deadline"]):
+                and 0 <= now - data["heartbeat"] < 150 and now < min(data["deadline"],data.get("permit_until",data["deadline"]))):
             data.update(phase="stop", reason="Expired host permission")
         return data
     except (OSError, ValueError, TypeError, KeyError, RecursionError):

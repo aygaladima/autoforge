@@ -1,4 +1,5 @@
 """Loopback-only demonstration API."""
+import trial
 import access
 import readiness
 import payments
@@ -175,6 +176,13 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                     self.send_header("Cache-Control", "no-store")
                     self.end_headers()
                     return self.wfile.write(data)
+                if route == ("POST", "/hosting-stop"):
+                    if not restricted or not actor or actor["role"] != "owner" or self.payload() != {"confirm":"STOP"}:
+                        raise PermissionError()
+                    import owner
+                    trial.request_stop()
+                    owner.emergency(store.db)
+                    return self.reply(200, {})
                 if actor and route == ("POST", "/controls"):
                     change = self.payload()
                     access.control(store.db,actor,change["name"],change["value"])
@@ -250,6 +258,7 @@ def handler(store, admin, key, viewer=None, stripe=None, *, restricted=False, pa
                             access.audit(store.db,actor["id"],"request "+self.path.split("/")[1][:32])
                 if route == ("GET", "/overview") and (operator or reader):
                     return self.reply(200, dict(operator=operator, restricted=restricted, paused=store.paused(),
+                        hosting=trial.status() if actor and actor["role"] == "owner" else None,
                         owner=bool(actor and actor["role"] == "owner"), health=store.operational_health(),
                         orders=store.dashboard(), reports=reports(store), offers=[
                             dict(kind=k, enabled=store.offered(key), **v)

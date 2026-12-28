@@ -1,0 +1,9 @@
+[Unit]
+Description=Check trial authorization at boot and every 30 seconds
+[Timer]
+OnBootSec=20s
+OnCalendar=*-*-* *:*:00,30
+AccuracySec=1s
+Persistent=true
+[Install]
+WantedBy=timers.target

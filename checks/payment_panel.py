@@ -59,6 +59,9 @@ def browser(port,password,owner_seed,staff_seed):
             page.click("#login button")
             expect(page.locator("#panel")).to_be_visible()
             if role=="owner":
+                page.click("#hosting summary")
+                expect(page.locator("#hostingFacts")).to_contain_text("Unknown")
+                expect(page.locator("#stopHost")).to_be_hidden()
                 page.click("#payments summary")
                 expect(page.locator("#paymentStatus")).to_contain_text("Disabled")
                 expect(page.locator("#windowButton")).to_be_disabled()
@@ -67,6 +70,7 @@ def browser(port,password,owner_seed,staff_seed):
                 page.click("#cases button")
                 expect(page.locator("#cases button")).to_have_count(0)
             else:
+                expect(page.locator("#hosting")).to_be_hidden()
                 expect(page.locator("#payments")).to_be_hidden()
             page.close()
         app.close()

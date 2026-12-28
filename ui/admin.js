@@ -10,7 +10,34 @@ function node(tag, text) {
   n.textContent = text
   return n
 }
-function render({orders,offers,operator,health,reports,restricted,owner,paused}) {
+function hostingPanel(owner, data) {
+  el('hosting').hidden=!owner
+  const facts=el('hostingFacts')
+  facts.replaceChildren()
+  if(!owner || !data)return
+  const state=el('funding')
+  state.textContent=(data.funding??'Unknown')+' · '+(data.phase??'Unknown')
+  state.className=data.phase==='run'?'ok':['warning','hold','unknown'].includes(data.phase)?'warn':'danger'
+  for(const [key,label] of Object.entries({
+    reason:'Policy',operation:'Operating mode',shape:'Oracle shape',account:'Account',balance:'Verified snapshot · USD',
+    reliability:'Billing evidence',billing_age_minutes:'Snapshot age · minutes',hourly:'Estimated USD/hour',
+    daily:'Estimated USD/day',reserve:'Reserve · USD',remaining_hours:'Trial hours remaining',expires:'Trial expires',
+    exhaustion:'Estimated depletion',shutdown:'Stop by',power:'OCI safeguard',backup:'Encrypted backup',
+    migration:'Migration readiness',security:'Security gate',scheduler:'Offline scheduler',worker:'Production worker',
+    disk:'Disk used %',memory:'Memory used %',cpu:'CPU busy %',payments:'Payments'
+  })) facts.append(node('dt',label),node('dd',data[key]??'Unknown'))
+  el('stopHost').hidden=data.funding!=='oci-trial'
+  el('stopHost').onclick=async()=>{
+    if(!confirm('Pause, revoke sessions and request permanent application shutdown? Check Oracle separately.'))return
+    try {
+      await api('/hosting-stop','POST',{},JSON.stringify({confirm:'STOP'}))
+      alert('Stop requested. Verify Oracle power state and backup independently.')
+      location.reload()
+    } catch(err){el('message').textContent='Request unconfirmed. Use the emergency runbook.'}
+  }
+}
+function render({hosting,orders,offers,operator,health,reports,restricted,owner,paused}) {
+  hostingPanel(owner,hosting)
   el('payments').hidden=!owner
   if(owner){
     const config=reports.Configuration[0]

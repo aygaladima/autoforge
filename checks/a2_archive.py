@@ -14,7 +14,7 @@ def digest(stream):
     return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def package(folder, stamp, revision):
+def package(folder, stamp, revision, snapshots=None):
     if datetime.strptime(stamp,"%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).strftime("%Y%m%dT%H%M%SZ") != stamp:
         raise ValueError("Bad timestamp")
     name = folder / (stamp+".zip")
@@ -26,7 +26,7 @@ def package(folder, stamp, revision):
     with ZipFile(staging,"a") as archive:
         archive.writestr("REVISION",revision+"\n")
         for ext in (".afb",".growth"):
-            path = folder/(stamp+ext)
+            path = (snapshots or folder)/(stamp+ext)
             if path.is_symlink() or not path.is_file():
                 raise ValueError("Missing snapshot")
             archive.write(path,"encrypted/"+path.name)
@@ -59,5 +59,6 @@ def replicate(folder, remote, stamp):
 if __name__ == "__main__":
     os.umask(0o077)
     folder, stamp, revision, remote = sys.argv[1:]
-    package(Path(folder), stamp, revision)
-    replicate(Path(folder), Path(remote), stamp)
+    output = Path(folder).parent/"packages"
+    package(output, stamp, revision, Path(folder))
+    replicate(output, Path(remote), stamp)

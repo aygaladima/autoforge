@@ -110,8 +110,11 @@ def status():
         return {"funding":"Unmanaged by A2", "phase":"unknown"}
     try:
         data = load(STATUS)
+        if STOP.exists():
+            return dict(data,phase="stop",reason="Emergency stop requested")
         now = time.time()
-        if not (0 <= now - data["heartbeat"] < 150 and now < data["deadline"]):
+        if not (type(data["heartbeat"]) is int and type(data["deadline"]) is int
+                and 0 <= now - data["heartbeat"] < 150 and now < data["deadline"]):
             data.update(phase="stop", reason="Expired host permission")
         return data
     except (OSError, ValueError, TypeError, KeyError, RecursionError):

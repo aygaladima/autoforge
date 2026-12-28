@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
-from checks import a2, a2_archive, register_copy
+from checks import a2_evidence, a2, a2_archive, register_copy
 from growth import engine
 from integration import application
 import trial
@@ -40,6 +40,20 @@ class Funding(unittest.TestCase):
         self.assertEqual(self.check(stop_by="2026-12-28T12:15:00Z")["phase"],"stop")
         self.assertEqual(self.check(balance="12.30")["deadline"],NOW+10*3600)
         self.assertEqual(self.check(balance="12.30",other_hour="0.1")["phase"],"stop")
+
+    def test_single_target_evidence_is_read_only(self):
+        target="ocid1.instance.oc1.eu-frankfurt-1.fixture"
+        instance={"shape-config":{"ocpus":1,"memory-in-gbs":8},"shape":trial.SHAPE,
+                  "id":target,"availability-domain":"fixture-AD-1","display-name":"autoforge-production",
+                  "lifecycle-state":"STOPPED"}
+        schedule={"resources":[{"id":target}],"action":"STOP","state":"ACTIVE","local-time-zone":"UTC",
+                  "resource-filters":None,"time-next-run":"2026-12-28T13:00:00Z"}
+        for data in (schedule,None):
+            self.assertTrue(a2_evidence.check(instance,data,target,NOW,NOW+5000))
+        for bad in ({"action":"START"},{"resources":[{"id":target}]*2},{"resource-filters":[{}]},
+                    {"time-next-run":"2026-12-28T14:00:00Z"}):
+            with self.assertRaises(ValueError):
+                a2_evidence.check(instance,schedule|bad,target,NOW,NOW+5000)
 
     def test_bad_evidence(self):
         for k,v in (("balance",None),("balance","NaN"),("reserve",False),("account","paid"),
@@ -142,7 +156,12 @@ class Operations(unittest.TestCase):
         with patch.object(a2,"IDENTITY",identity),patch.object(a2,"run",side_effect=["yes","test","",rows,"ok"]),patch.object(a2,"resources",return_value={}), \
                 patch.object(a2,"growth",side_effect=RuntimeError) as tick,patch("time.time",return_value=NOW), \
                 patch.object(a2,"shutdown") as stop:
-            a2.pulse(Mock())
+            power=Mock()
+            power.armed.return_value=True
+            remote=Mock()
+            remote.is_mount.return_value=True
+            with patch.object(a2,"REMOTE",remote):
+                a2.pulse(power)
             tick.assert_called_once()
             stop.assert_called_once()
 

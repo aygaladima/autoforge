@@ -137,6 +137,8 @@ def growth(*cmd, backup=False):
 def backup():
     folder = BASE/"backups"
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    if run("docker","volume","inspect","--format","{{.Name}}","autoforge-a2_state")!="autoforge-a2_state":
+        raise PermissionError("Existing A2 volume required")
     if not (BASE/"growth/register.sqlite").is_file():
         raise ValueError("Missing acquisition register")
     cmd = [*COMPOSE,"run","--rm","--no-deps","-T","-v",f"{folder}:/backup","-v",f"{ETC}/backup.key:/key:ro",
@@ -183,22 +185,23 @@ def shutdown(reason, power):
     stopped = attempt("power",lambda:stop_instance(power))
     if not stopped:
         print("CRITICAL OCI STOPPED unconfirmed. Inspect and stop manually.",file=sys.stderr)
+    save(BASE/"power.json",dict(confirmed_stopped=bool(stopped),at=int(time.time()),errors=errors))
     return bool(stopped and not errors and final.exists() and not trial.load(final)["errors"])
 
 
 def decide(c, history, now, power):
-    if now < history["last"] or now >= history["deadline"]:
+    if now < history["last"] or now >= history["deadline"] - 1800:
         raise PermissionError("Clock regression or prior authorization expired")
     data = trial.evaluate(c,now,history["ceiling"])
     if data["phase"] == "stop":
         raise PermissionError(data["reason"])
-    if data["verified"] < history["verified"] or not power.armed(data["deadline"]):
+    if data["verified"] < history["verified"] or power.armed(data["deadline"]) is not True:
         raise PermissionError("Snapshot rollback or unverified OCI safeguard")
     return data
 
 
 def pulse(power):
-    if os.path.lexists(BASE/"stopped") or os.path.lexists(BASE/"requests/stop"):
+    if any(os.path.lexists(BASE/name) for name in ("stopped","requests/stop","shutdown.json")):
         return shutdown("Permanent stop or owner emergency",power)
     try:
         now = int(time.time())
@@ -209,6 +212,8 @@ def pulse(power):
                 or h["writer"]!=IDENTITY.read_text().strip()):
             raise PermissionError("Untrusted time, release or writer")
         data = decide(trial.load(ETC/"funding.json"),h,now,power)
+        if not REMOTE.is_mount() or REMOTE.stat().st_dev == BASE.stat().st_dev:
+            raise PermissionError("Missing independent recovery mount")
         data.update(resources(BASE),power="Verified",security="Private",scheduler="Suspended")
         h.update(last=now,**{k:data[k] for k in ("deadline","ceiling","verified")})
         save(state,h)
@@ -221,29 +226,45 @@ def pulse(power):
                 raise RuntimeError("Recovery exhausted")
             h.update(attempts=attempts+[now])
             save(state,h)
+            # Never bootstrap a fresh writer or silently substitute a new database.
+            if run("docker","volume","inspect","--format","{{.Name}}","autoforge-a2_state")!="autoforge-a2_state":
+                raise PermissionError("Missing original volume")
+            if run(*COMPOSE,"run","--rm","--no-deps","-T","worker","python","-c",
+                   "import os;print(os.path.getsize('/data/state.db')>0)")!="True":
+                raise PermissionError("Missing original database")
+            if time.time() >= data["deadline"]-1800 or os.path.lexists(BASE/"requests/stop"):
+                raise PermissionError("Stop pending")
             run(*COMPOSE,"up","-d","--force-recreate","--wait","--wait-timeout","90",timeout=120)
         if database("PRAGMA quick_check")!="ok":
             raise RuntimeError("Database check failed")
+        if time.time() >= data["deadline"]-1800 or os.path.lexists(BASE/"requests/stop"):
+            raise PermissionError("Stop pending")
         data.update(worker="Healthy",backup=h.get("backup"))
         publish(data)
         if now-h["copied"]>=12*3600:
             h.update(backup=backup(),copied=now)
         if data["operation"]=="pre-launch" and data["phase"]!="hold":
-            if time.time()-now>100:
+            if time.time()-now>100 or os.path.lexists(BASE/"requests/stop"):
                 raise RuntimeError("Recheck funding after long operation")
             data["scheduler"]=growth("-m","checks.a2_tick")
             publish(data)
         save(state,h)
         return True
     except Exception as error:
-        return shutdown(str(error) if isinstance(error,PermissionError) else type(error).__name__,power)
+        # Avoid copying command lines, local paths or OCIDs into the dashboard.
+        reason = str(error) if isinstance(error,PermissionError) and error.errno is None else type(error).__name__
+        return shutdown(reason,power)
 
 
 def main(action):
     os.umask(0o077)
     os.environ.update(FORGE_SECRETS=str(ETC),A2_ROOT=str(BASE))
     if action=="inspect":
-        print(json.dumps(trial.evaluate(trial.load(ETC/"funding.json"),int(time.time())),indent=2))
+        history = BASE/"history.json"
+        ceiling = trial.load(history)["ceiling"] if history.exists() else None
+        print(json.dumps(trial.evaluate(trial.load(ETC/"funding.json"),int(time.time()),ceiling),indent=2))
+        if any(os.path.lexists(BASE/name) for name in ("stopped","requests/stop","shutdown.json")):
+            print("STOPPED latch or emergency request present. No restart.")
         print("OCI power unverified. Persistent launch blocked.")
         return
     if action=="firewall":
